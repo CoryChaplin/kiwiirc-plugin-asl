@@ -84,5 +84,6 @@
     "cta_channel_count_one": "{{count}} channel",
     "cta_channel_count_many": "{{count}} channels",
     "form_config_error": "Service temporarily unavailable — try again in a moment.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "captcha_failed": "Anti-bot check failed. Please reload the page."
 }

@@ -280,14 +280,22 @@
                             <div class="kiwi-terms-content" v-html="termsContent" />
                         </div>
 
-                        <captcha :network="network" />
+                        <captcha
+                            :network="network"
+                            @ready="handleCaptcha"
+                            @failed="captchaFailed = true"
+                        />
+
+                        <div v-if="captchaFailed" class="kiwi-welcome-error">
+                            <span>{{ $t('plugin-asl:captcha_failed') }}</span>
+                        </div>
 
                         <!-- Submit -->
                         <div class="kiwi-submit-container">
                             <dynamic-cta v-if="!network || network.state === 'disconnected'"
                                          :ready="readyToStart"
                                          :count="selectedChannelEntries.length"
-                                         :pending="false"
+                                         :pending="captchaPending"
                                          :label="ctaLabel"
                                          @submit="formSubmit"
                             />
@@ -345,6 +353,7 @@ let Misc = kiwi.require('helpers/Misc');
 let Logger = kiwi.require('libs/Logger');
 let BouncerProvider = kiwi.require('libs/BouncerProvider');
 let Captcha = kiwi.require('components/Captcha');
+let CaptchaTicket = kiwi.require('libs/CaptchaTicket');
 let StartupLayout = kiwi.require('components/startups/CommonLayout');
 
 let log = Logger.namespace('Welcome.vue');
@@ -387,6 +396,9 @@ export default {
             connectWithoutChannel: false,
             showPlainText: false,
             captchaReady: false,
+            captchaFailed: false,
+            formConfigLoaded: false,
+            chatNowStarted: false,
             termsAccepted: false,
             ageInt: null,
             sex: null,
@@ -512,6 +524,13 @@ export default {
         startupOptions() {
             return this.$state.settings.startupOptions;
         },
+        // Captcha checked by an IRC bot ("ctcp" mode): it must be solved before connecting
+        captchaRequired() {
+            return !!CaptchaTicket && CaptchaTicket.isEnabled(this.startupOptions);
+        },
+        captchaPending() {
+            return this.captchaRequired && !this.captchaReady && !this.captchaFailed;
+        },
         greetingText() {
             let greeting = this.$state.settings.startupOptions.greetingText;
             return typeof greeting === 'string' ? greeting : this.$t('start_greeting');
@@ -626,11 +645,15 @@ export default {
             if (!this.aslReady) {
                 ready = false;
             }
+            if (this.captchaRequired && !this.captchaReady) {
+                ready = false;
+            }
             return ready;
         },
         showLoader() {
             if (!this.chatNowMode) return false;
             if (this.connectErrors.length) return false;
+            if (this.captchaFailed) return false;
             if (this.network && this.network.state === 'disconnected') return false;
             return true;
         },
@@ -909,9 +932,20 @@ export default {
                 this.applyRules();
                 this.scheduleRecommend();
             }
-            if (this.chatNowMode) {
-                this.startUp();
+            this.formConfigLoaded = true;
+            this.maybeChatNowStart();
+        },
+        // chatnow connects on its own once the form config is loaded and, when
+        // required, the captcha solved
+        maybeChatNowStart() {
+            if (!this.chatNowMode || this.chatNowStarted || !this.formConfigLoaded) {
+                return;
             }
+            if (this.captchaRequired && !this.captchaReady) {
+                return;
+            }
+            this.chatNowStarted = true;
+            this.startUp();
         },
 
         // ---------- Rule application ----------
@@ -1410,6 +1444,10 @@ export default {
         },
         handleCaptcha(isReady) {
             this.captchaReady = isReady;
+            if (isReady) {
+                this.captchaFailed = false;
+                this.maybeChatNowStart();
+            }
         },
         connectOptions() {
             let options = Object.assign({}, this.$state.settings.startupOptions);

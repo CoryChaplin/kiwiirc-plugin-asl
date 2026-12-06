@@ -91,5 +91,6 @@
     "age_hint": "Âge minimum : {{min}} ans",
     "form_config_error": "Service temporairement indisponible — réessayez dans un instant.",
     "retry": "Réessayer",
-    "accept_terms": "Accepter les conditions"
+    "accept_terms": "Accepter les conditions",
+    "captcha_failed": "La vérification anti-robot a échoué. Rechargez la page."
 }

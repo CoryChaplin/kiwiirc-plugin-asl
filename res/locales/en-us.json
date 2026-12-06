@@ -91,5 +91,6 @@
     "age_hint": "Minimum age: {{min}}",
     "form_config_error": "Service temporarily unavailable — try again in a moment.",
     "retry": "Retry",
-    "accept_terms": "Accept Terms and Conditions"
+    "accept_terms": "Accept Terms and Conditions",
+    "captcha_failed": "Anti-bot check failed. Please reload the page."
 }
