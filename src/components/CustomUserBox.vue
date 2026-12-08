@@ -286,7 +286,7 @@
 
 /* global kiwi:true */
 
-import * as ipRegex from 'ip-regex';
+import ipRegex from 'ip-regex';
 import * as config from '../config.js';
 import * as utils from '../libs/utils.js';
 import * as reportCooldown from '../libs/reportCooldown.js';

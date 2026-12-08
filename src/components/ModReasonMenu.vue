@@ -179,6 +179,9 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
+
+    /* Less escape so CSS min() isn't evaluated as Less's own min() */
+    /* stylelint-disable-next-line value-no-invalid */
     max-height: ~"min(16rem, calc(100vh - 1rem))";
     padding: 0.5rem;
     overflow-y: auto;

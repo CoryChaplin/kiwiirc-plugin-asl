@@ -1,13 +1,14 @@
 const path = require('path');
-const VueLoaderPlugin = require('vue-loader/lib/plugin');
+const { VueLoaderPlugin } = require('vue-loader');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
-const makeSourceMap = process.argv.indexOf('--srcmap') > -1;
 
-module.exports = {
+// `yarn build --env srcmap` also emits a source map.
+module.exports = (env = {}) => ({
     mode: 'production',
     entry: './src/plugin.js',
     output: {
         filename: 'plugin-asl.js',
+        path: path.resolve(__dirname, 'dist'),
     },
     module: {
         rules: [
@@ -17,40 +18,60 @@ module.exports = {
             },
             {
                 test: /\.js$/,
-                use: [{loader: 'exports-loader'}, {loader: 'babel-loader'}],
+                loader: 'babel-loader',
                 include: [
                     path.join(__dirname, 'src'),
-                    path.join(__dirname, './node_modules/ip-regex/'),
-                ]
+                    path.join(__dirname, 'node_modules/ip-regex/'),
+                ],
             },
             {
                 test: /\.css$/,
-                use: [ 'style-loader', 'css-loader' ]
+                use: [
+                    'style-loader',
+                    { loader: 'css-loader', options: { esModule: false } },
+                ],
             },
             {
                 test: /\.less$/,
-                use: [ 'vue-style-loader', 'css-loader', 'less-loader' ]
-            }
-        ]
+                use: [
+                    'vue-style-loader',
+                    // vue-style-loader expects CommonJS output from css-loader
+                    { loader: 'css-loader', options: { esModule: false } },
+                    'less-loader',
+                ],
+            },
+        ],
     },
     plugins: [
         new VueLoaderPlugin(),
-        new CopyWebpackPlugin([
-            {
-                from: path.resolve(__dirname, './res/locales'),
-                to: 'plugin-asl/locales/',
-                ignore: ['.*']
-            }
-        ])
+        new CopyWebpackPlugin({
+            patterns: [
+                {
+                    from: path.resolve(__dirname, 'res/locales'),
+                    to: 'plugin-asl/locales/',
+                    globOptions: { ignore: ['**/.*'] },
+                },
+            ],
+        }),
     ],
-    devtool: makeSourceMap ? 'source-map' : '',
+    // vue-loader 15 emits `import styleN from '...?vue&type=style...'` for every
+    // <style> block; the default binding is never read for non-module styles,
+    // so webpack 5's "export 'default' was not found" warning is harmless.
+    ignoreWarnings: [
+        {
+            module: /\.vue$/,
+            message: /export 'default' \(imported as 'style\d+'\) was not found/,
+        },
+    ],
+    // A Kiwi plugin ships as a single script: code-splitting/size hints don't apply.
+    performance: { hints: false },
+    devtool: env.srcmap ? 'source-map' : false,
     devServer: {
-        filename: 'plugin-asl.js',
-        contentBase: path.join(__dirname, "dist"),
+        static: path.join(__dirname, 'dist'),
         compress: true,
         port: 9000,
         headers: {
-            "Access-Control-Allow-Origin": "*"
-        }
-    }
-};
+            'Access-Control-Allow-Origin': '*',
+        },
+    },
+});

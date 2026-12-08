@@ -7,8 +7,8 @@ It then display's this data in a customised userbox based off UserBox.vue
 It also provides a nicklist style user list with search/filter for users to find other chatters
 
 #### Dependencies
-* node (https://nodejs.org/)
-* yarn (https://yarnpkg.com/)
+* node 22.22+, 24.15+ or 26+ (https://nodejs.org/)
+* yarn 4 (https://yarnpkg.com/), provided by corepack: `corepack enable`
 
 #### Building and installing
 

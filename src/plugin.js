@@ -1,7 +1,3 @@
-// Polyfill for Babel-transpiled async/await — Webpack 4 + @babel/preset-env
-// emit calls to regeneratorRuntime that aren't otherwise provided.
-import 'regenerator-runtime/runtime';
-
 import CustomWelcome from './components/CustomWelcome.vue';
 import CustomUserBox from './components/CustomUserBox.vue';
 import CustomNicklistUser from './components/CustomNicklistUser.vue';
@@ -20,7 +16,6 @@ import * as stateApi from './libs/stateApi.js';
 import { recordActiveDay } from './libs/activity.js';
 import * as channelMemory from './libs/channelMemory.js';
 
-// eslint-disable-next-line no-undef
 kiwi.plugin('asl', (kiwi) => {
     config.setDefaults();
     stateApi.install();

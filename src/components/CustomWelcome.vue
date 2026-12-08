@@ -1840,10 +1840,6 @@ export default {
 }
 
 /* GPS locate button inside ville field */
-.kiwi-asl-age-ville-row__ville {
-    position: relative;
-}
-
 .kiwi-input--with-gps {
     padding-right: 2.5rem;
 }
@@ -1880,6 +1876,8 @@ export default {
 }
 
 .kiwi-asl-age-ville-row__ville {
+    /* anchors the GPS locate button */
+    position: relative;
     flex: 1 1 auto;
     min-width: 0;
 }
