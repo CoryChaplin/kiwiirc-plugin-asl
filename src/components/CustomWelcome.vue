@@ -1018,13 +1018,15 @@ export default {
 
         // ---------- /recommend/json ----------
 
+        // No recommendations in chatnow: the channels were chosen on the external form,
+        // and with nothing on screen we couldn't explain why others got added.
         scheduleRecommend() {
-            if (!this.formConfig) return;
+            if (!this.formConfig || this.chatNowMode) return;
             this.debouncedRecommend();
         },
 
         async recommend() {
-            if (!this.formConfig) return;
+            if (!this.formConfig || this.chatNowMode) return;
             // Short-circuit when params haven't changed (mirrors form.js
             // previousSuggestionValues check — avoids redundant fetches).
             let position = this.geoLat != null && this.geoLon != null
@@ -1230,11 +1232,13 @@ export default {
                 }
                 return;
             }
-            // Adding manually un-removes
-            if (source === 'manual') {
+            // Adding by hand (typed or picked from the tag cloud) un-removes, here and
+            // on irception (mirrors addChanTag in form.js)
+            if (source === 'manual' || source === 'tagcloud') {
                 this.removedChannels = this.removedChannels.filter(
                     (c) => c.toLowerCase() !== name.toLowerCase()
                 );
+                irceptionApi.unremoveChannel(name);
             }
             this.selectedChannelEntries = this.selectedChannelEntries.concat([
                 { name, source: source || 'manual' },
@@ -1250,6 +1254,8 @@ export default {
             if (!this.removedChannels.some((c) => c.toLowerCase() === lower)) {
                 this.removedChannels = this.removedChannels.concat([name]);
             }
+            // Also on irception, so its own form stops recommending it
+            irceptionApi.removeChannel(name);
         },
 
         // ---------- Existing helpers (preserved) ----------

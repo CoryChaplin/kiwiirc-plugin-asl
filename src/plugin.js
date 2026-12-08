@@ -18,6 +18,7 @@ import * as reportEcho from './libs/reportEcho.js';
 import * as modAliases from './libs/modAliases.js';
 import * as stateApi from './libs/stateApi.js';
 import { recordActiveDay } from './libs/activity.js';
+import * as channelMemory from './libs/channelMemory.js';
 
 // eslint-disable-next-line no-undef
 kiwi.plugin('asl', (kiwi) => {
@@ -28,6 +29,9 @@ kiwi.plugin('asl', (kiwi) => {
     // One active day per local calendar day with at least one registration on the network
     // (reconnections collapse into the same day). Read back through pluginASL.activity().
     kiwi.on('irc.registered', () => recordActiveDay());
+
+    // Channels the user leaves / takes back are reported to irception (no longer recommended)
+    channelMemory.install();
     // A bouncer session can already be up when plugins load: count today as well.
     if (kiwi.state.networks.some((n) => n.state === 'connected')) {
         recordActiveDay();

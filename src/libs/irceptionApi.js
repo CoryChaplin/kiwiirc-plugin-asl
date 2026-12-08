@@ -102,6 +102,28 @@ export async function recommend(state, options = {}) {
 }
 
 /**
+ * Record on irception that the user removed a channel (/remove) or took it
+ * back (/unremove). irception keeps the list in its removed_channels cookie,
+ * which /recommend reads to stop recommending those channels — to Kiwi and to
+ * the irception form alike. credentials: 'include' so the cookie is sent and
+ * set (chat. and irception. are the same site). Best effort: never throws.
+ */
+function sendRemovedChannel(route, channel) {
+    let name = String(channel || '').replace(/^#/, '').toLowerCase();
+    if (!name || !apiUrl()) return Promise.resolve();
+    return fetch(apiUrl() + route + encodeURIComponent(name), { credentials: 'include' })
+        .then(() => {}, () => {});
+}
+
+export function removeChannel(channel) {
+    return sendRemovedChannel('/remove/', channel);
+}
+
+export function unremoveChannel(channel) {
+    return sendRemovedChannel('/unremove/', channel);
+}
+
+/**
  * Reverse geocoding via Nominatim (same upstream as irception). Resolves
  * a free-text city name to { lat, lon, country_code }. Errors are
  * swallowed — the caller treats a null return as "no update".
