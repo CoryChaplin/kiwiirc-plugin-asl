@@ -9,6 +9,7 @@
  *     topics:          string[],   // selected topic keys (irception)
  *     manualChannels:  string[],   // subset of net.buffers tagged 'manual'
  *     removedChannels: string[],   // explicitly removed, not re-added by /recommend
+ *     irc_ident:       string,     // irception ident, Kiwi tier of irceptionIdent.js
  *   }
  *
  * No localStorage key — persistence rides Kiwi's native state save.
@@ -65,7 +66,9 @@ export function writeWelcomeState(net, state) {
     if (!net.settings) {
         kiwi.Vue.set(net, 'settings', {});
     }
+    // Merge: other keys live here too (irc_ident, written by CustomWelcome's welcomeStorage)
     kiwi.Vue.set(net.settings, SETTINGS_KEY, {
+        ...net.settings[SETTINGS_KEY],
         topics: (state && state.topics) || [],
         manualChannels: (state && state.manualChannels) || [],
         removedChannels: (state && state.removedChannels) || [],
