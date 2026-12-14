@@ -1322,6 +1322,7 @@ export default {
                 let originParam = new URLSearchParams(window.location.search).get('origine');
                 ident = generateIdent(this.channelNames, originParam, this.formConfig);
                 await storeIdent(ident, this.welcomeStorage);
+                this.$state.$emit('asl.ident.created', { ident: ident });
                 // Propager vers irception pour que X-Client-Ident soit enregistré
                 irceptionApi.loadFormConfig({ kiwiStorage: this.welcomeStorage }).catch(() => {});
             }

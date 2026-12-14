@@ -18,18 +18,18 @@ function pad(n) {
     return n < 10 ? '0' + n : String(n);
 }
 
-function localDate(d) {
+export function localDate(d) {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
 // Whole local days from `from` (YYYY-MM-DD) to `to` (YYYY-MM-DD); DST-safe via noon anchors.
-function daysBetween(from, to) {
+export function daysBetween(from, to) {
     let a = new Date(from + 'T12:00:00');
     let b = new Date(to + 'T12:00:00');
     return Math.round((b - a) / 86400000);
 }
 
-function isDate(value) {
+export function isDate(value) {
     return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 

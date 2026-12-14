@@ -1,7 +1,7 @@
 const IDB_NAME = 'irception';
 const IDB_STORE = 'kv';
 const IDB_KEY = 'irc_ident';
-const CACHE_NAME = 'irception-ident-v1';
+export const CACHE_NAME = 'irception-ident-v1';
 const CACHE_KEY = '/ident';
 
 // --- Génération ---
@@ -80,18 +80,18 @@ function idbOpen() {
     });
 }
 
-function idbPut(value) {
+export function idbPut(value, key = IDB_KEY) {
     return idbOpen().then((db) => new Promise((resolve) => {
         const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(value, IDB_KEY);
+        tx.objectStore(IDB_STORE).put(value, key);
         tx.oncomplete = () => resolve();
         tx.onerror = () => resolve();
     })).catch(() => {});
 }
 
-function idbGet() {
+export function idbGet(key = IDB_KEY) {
     return idbOpen().then((db) => new Promise((resolve) => {
-        const req = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(IDB_KEY);
+        const req = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(key);
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => resolve(null);
     })).catch(() => null);
@@ -99,12 +99,12 @@ function idbGet() {
 
 // --- Cookie (plugin-host, SameSite=Lax) ---
 
-function readCookie(name) {
+export function readCookie(name) {
     let match = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
     return match ? match[1] : null;
 }
 
-function writeCookie(name, value, days) {
+export function writeCookie(name, value, days) {
     let date = new Date();
     date.setTime(date.getTime() + days * 24 * 60 * 60 * 1000);
     let secure = window.location.protocol === 'https:' ? '; Secure' : '';
