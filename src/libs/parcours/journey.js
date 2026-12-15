@@ -5,6 +5,7 @@
  * spoke, whether anyone answered, whom and where she found again.
  *
  *   pv_inconnu_recu        someone she has not exchanged with opens a private conversation
+ *                          (minutes, salon_commun, expediteur_enregistre: oui | non | inconnu)
  *   pv_issue               how that conversation ended (closed tab, or page left):
  *                          bloque > signale > echange > bref > sans_reponse
  *   salon_prise_de_parole  her first message in a channel this session (salon_vivant, minutes)
@@ -13,22 +14,29 @@
  *   salon_retrouve         she speaks again in a channel she spoke in on another day
  *   relation               a private exchange with someone met on another day
  *
+ * A stranger's first private message, when she shares no channel with the sender, costs one WHO,
+ * to leave bots out (see askSender).
+ *
  * Every event goes out as `asl.parcours` { name, props }; the analytics plugin relays it. No
  * nick, channel name or message ever goes into the props.
  *
- * This module only listens: nothing elsewhere in the plugin calls it. A block is read from the
- * live ignore state when the conversation ends (whatever the way in: button, card, report,
- * undo, /ignore). A report is the report cooldown starting on that nick, since it only starts
- * once a report has actually gone out.
+ * This module listens (and asks one WHO per stranger without a shared channel): nothing
+ * elsewhere in the plugin calls it. A block is read from the live ignore state when the
+ * conversation ends (whatever the way in: button, card, report, undo, /ignore). A report is
+ * the report cooldown starting on that nick, since it only starts once a report has actually
+ * gone out.
  *
  * The session starts at the first registration of the page: a reconnection does not start a
- * new one, so the first-of-session events are not sent twice.
+ * new one, so the first-of-session events are not sent twice. After each registration, messages
+ * are handled only once the WHO burst is over (settle.js), so that shared channels, bots and
+ * accounts are known; their times are those of reception.
  */
 
 import * as contacts from './contacts.js';
 import { localDate, daysBetween, isDate } from '../activity.js';
 import * as utils from '../utils.js';
 import * as reportCooldown from '../reportCooldown.js';
+import { waitSettled } from './settle.js';
 
 export const EXCHANGE_MIN = 3; // messages from each side (private), from her (channel)
 export const REPLY_WINDOW_MIN = 5;
@@ -68,6 +76,11 @@ export function spokeInSalon(salon, now) {
     return found;
 }
 
+// A message field given as a value, or as a function read when the message is handled.
+function val(field) {
+    return typeof field === 'function' ? field() : field;
+}
+
 function issueOf(conv, blocked) {
     if (blocked) return 'bloque';
     if (conv.reported) return 'signale';
@@ -78,7 +91,7 @@ function issueOf(conv, blocked) {
 
 /**
  * The tracker, free of Kiwi. `deps`: emit(name, props), now() in ms, contacts { isKnown,
- * recordExchange }, spokeInSalon(name, now), isBlocked(nick). Conversations are keyed by the other person's
+ * recordExchange }, spokeInSalon(name, date), isBlocked(nick). Conversations are keyed by the other person's
  * lowercased nick, channels by their lowercased name. Messages are handled one after the other
  * (the fingerprints are async); `idle()` resolves once the queue is empty.
  */
@@ -116,6 +129,7 @@ export function createJourney(deps) {
 
     function onChannel(m) {
         let channel = m.key;
+        if (!m.self && val(m.bot)) return;
         if (!m.self) {
             let seen = speakers.get(channel) || new Map();
             seen.set(m.nick.toLowerCase(), m.time);
@@ -141,13 +155,18 @@ export function createJourney(deps) {
         if (count === EXCHANGE_MIN) exchangeOnce('salon');
         if (!salonsToday.has(channel)) {
             salonsToday.add(channel);
-            if (deps.spokeInSalon(channel, m.time)) emit('salon_retrouve');
+            if (deps.spokeInSalon(channel, new Date(m.time))) emit('salon_retrouve');
         }
     }
 
     async function onQuery(m) {
         if (m.time < startedAt) return;
         let conv = convs.get(m.key);
+        if (conv && conv.bot) return;
+        if (val(m.bot)) {
+            if (conv) conv.bot = true;
+            return;
+        }
         if (!conv) {
             conv = {
                 nick: m.nick,
@@ -161,9 +180,23 @@ export function createJourney(deps) {
             if (!m.self && !unknownSeen.has(m.key)) {
                 let known = await deps.contacts.isKnown(m.nick, new Date(m.time));
                 if (!known && convs.get(m.key) === conv) {
+                    // A stranger: ask the server who it is (a bot is nobody's journey).
+                    let commun = val(m.salonCommun) || 'inconnu';
+                    let who = m.who ? await m.who(commun) : null;
+                    if (convs.get(m.key) !== conv) return;
+                    if (who && who.bot) {
+                        conv.bot = true;
+                        return;
+                    }
+                    let enregistre = val(m.expediteurEnregistre) || 'inconnu';
+                    if (enregistre === 'inconnu' && who && who.enregistre) enregistre = who.enregistre;
                     conv.unknown = true;
                     unknownSeen.add(m.key);
-                    emit('pv_inconnu_recu', { minutes: minutes(m.time) });
+                    emit('pv_inconnu_recu', {
+                        minutes: minutes(m.time),
+                        salon_commun: commun,
+                        expediteur_enregistre: enregistre,
+                    });
                 }
             }
         }
@@ -193,10 +226,18 @@ export function createJourney(deps) {
         registered() {
             if (startedAt === null) startedAt = deps.now();
         },
-        // m: { kind: 'channel' | 'query', key, nick, self, time, highlight }
+        // m: { kind: 'channel' | 'query', key, nick, self, time, highlight, bot }, plus for a
+        // query from someone else: salonCommun, expediteurEnregistre ('oui' | 'non' | 'inconnu')
+        // and who(commun), a promise of { bot, enregistre } or null, called only for a stranger.
+        // bot, salonCommun and expediteurEnregistre may be functions, read when the message is
+        // handled: after hold(), what the WHO burst brought is known.
         message(m) {
             if (startedAt === null) return queue;
             return enqueue(() => (m.kind === 'channel' ? onChannel(m) : onQuery(m)));
+        },
+        // Messages wait behind `promise` (the end of the WHO burst), in their order.
+        hold(promise) {
+            return enqueue(() => promise);
         },
         reported(nick) {
             return enqueue(() => {
@@ -223,6 +264,96 @@ function isPerson(buffer, net) {
     if (user && utils.isExemptHost(user.host)) return false;
     let bot = kiwi.state.getSetting('settings.plugin-asl.reportBot') || '';
     return !bot || !net.ircClient.caseCompare(bot, buffer.name);
+}
+
+// Bots (user mode +B) are nobody's journey: neither their private messages nor their lines in a
+// channel count. The server tags their messages (IRCv3 bot mode); in a shared channel WHO flags
+// them too, as the user card shows. A nick once tagged stays a bot for the session, since her own
+// messages to it carry no tag.
+const BOT_TAGS = ['bot', 'draft/bot', 'inspircd.org/bot'];
+
+export function isBotSender(user, tags) {
+    if (tags && BOT_TAGS.some((tag) => Object.prototype.hasOwnProperty.call(tags, tag))) return true;
+    return !!(user && user.hasWhoFlags && user.whoFlags && user.whoFlags.bot);
+}
+
+// Is a stranger who opens a private conversation a bot (WHO flag of +B), and is it logged in to an
+// account? Sharing a channel with her, Kiwi's channel WHO already tells (or is about to, during
+// the burst): wait for its flags. Otherwise, one WHO on the sender. Unanswered within
+// WHO_TIMEOUT_MS: null, and the sender counts as a person.
+export const WHO_TIMEOUT_MS = 5000;
+const FLAGS_POLL_MS = 250;
+
+export function whoAnswer(users, nick, same) {
+    let user = (users || []).find((u) => u && u.nick && same(u.nick, nick));
+    if (!user) return null;
+    let enregistre = 'inconnu';
+    if (typeof user.account === 'string') enregistre = user.account ? 'oui' : 'non';
+    else if (typeof user.registered === 'boolean') enregistre = user.registered ? 'oui' : 'non';
+    return { bot: user.bot === true, enregistre: enregistre };
+}
+
+function flagsAnswer(user) {
+    let flags = user.whoFlags || {};
+    let enregistre = 'inconnu';
+    if (user.account || flags.registered === true) enregistre = 'oui';
+    else if (flags.registered === false) enregistre = 'non';
+    return { bot: flags.bot === true, enregistre: enregistre };
+}
+
+function waitFlags(net, nick) {
+    return new Promise((resolve) => {
+        let waited = 0;
+        (function poll() {
+            let user = kiwi.state.getUser(net.id, nick);
+            if (user && user.hasWhoFlags) {
+                resolve(flagsAnswer(user));
+            } else if (waited >= WHO_TIMEOUT_MS) {
+                resolve(null);
+            } else {
+                waited += FLAGS_POLL_MS;
+                setTimeout(poll, FLAGS_POLL_MS);
+            }
+        })();
+    });
+}
+
+function askSender(net, nick, commun) {
+    return commun === 'oui' ? waitFlags(net, nick) : whoSender(net, nick);
+}
+
+function whoSender(net, nick) {
+    return new Promise((resolve) => {
+        let timer = setTimeout(() => resolve(null), WHO_TIMEOUT_MS);
+        try {
+            net.ircClient.who(nick, (event) => {
+                clearTimeout(timer);
+                resolve(whoAnswer(event && event.users, nick, (a, b) => net.ircClient.caseCompare(a, b)));
+            });
+        } catch (e) {
+            clearTimeout(timer);
+            resolve(null);
+        }
+    });
+}
+
+// Does the sender share a channel with her right now? What the server's `+c` (commonchans) checks.
+// 'inconnu' while a channel she is in has no user list yet (the NAMES burst is still running).
+function salonCommun(net, nick) {
+    let channels = net.buffers.filter((b) => b.isChannel() && b.joined);
+    if (channels.some((b) => b.hasNick(nick))) return 'oui';
+    return channels.some((b) => Object.keys(b.users).length === 0) ? 'inconnu' : 'non';
+}
+
+// Is the sender logged in to a services account? What the server's `+R` checks. With account-tag
+// every message says it (the tag is there or not); otherwise only a known account can answer.
+function expediteurEnregistre(net, nick, tags) {
+    let cap = net.ircClient && net.ircClient.network && net.ircClient.network.cap;
+    if (cap && cap.isEnabled('account-tag')) {
+        return tags && tags.account ? 'oui' : 'non';
+    }
+    let user = kiwi.state.getUser(net.id, nick);
+    return user && user.account ? 'oui' : 'inconnu';
 }
 
 function isBlocked(nick) {
@@ -257,7 +388,19 @@ export function install() {
         isBlocked: isBlocked,
     });
 
-    kiwi.on('irc.registered', () => journey.registered());
+    kiwi.on('irc.registered', (event, net) => {
+        journey.registered();
+        journey.hold(waitSettled(net, false));
+    });
+
+    let bots = new Set();
+    function isBot(net, nick, tags) {
+        let key = String(nick).toLowerCase();
+        if (bots.has(key)) return true;
+        if (!isBotSender(kiwi.state.getUser(net.id, nick), tags)) return false;
+        bots.add(key);
+        return true;
+    }
 
     kiwi.on('message.new', (payload) => {
         let message = payload && payload.message;
@@ -275,9 +418,11 @@ export function install() {
                 self: self,
                 time: message.time,
                 highlight: !!message.isHighlight,
+                bot: self ? false : () => isBot(net, message.nick, message.tags),
             });
         } else if (buffer.isQuery() && isPerson(buffer, net) &&
             !net.ircClient.caseCompare(buffer.name, net.nick)) {
+            let tags = self ? null : message.tags;
             journey.message({
                 kind: 'query',
                 key: buffer.name.toLowerCase(),
@@ -285,6 +430,13 @@ export function install() {
                 self: self,
                 time: message.time,
                 highlight: false,
+                bot: () => isBot(net, buffer.name, tags),
+                salonCommun: self ? undefined : () => salonCommun(net, message.nick),
+                expediteurEnregistre: self ? undefined : () => expediteurEnregistre(net, message.nick, tags),
+                who: self ? undefined : (commun) => askSender(net, message.nick, commun).then((who) => {
+                    if (who && who.bot) bots.add(message.nick.toLowerCase());
+                    return who;
+                }),
             });
         }
     });
