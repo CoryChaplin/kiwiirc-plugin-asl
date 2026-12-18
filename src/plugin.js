@@ -16,6 +16,7 @@ import * as stateApi from './libs/stateApi.js';
 import { recordActiveDay } from './libs/activity.js';
 import * as channelMemory from './libs/channelMemory.js';
 import * as parcours from './libs/parcours/index.js';
+import { installSafeSpace } from './libs/safespace/index.js';
 
 kiwi.plugin('asl', (kiwi) => {
     config.setDefaults();
@@ -26,6 +27,7 @@ kiwi.plugin('asl', (kiwi) => {
     // (reconnections collapse into the same day). Read back through pluginASL.activity().
     kiwi.on('irc.registered', () => recordActiveDay());
     parcours.install();
+    installSafeSpace(kiwi);
 
     // Channels the user leaves / takes back are reported to irception (no longer recommended)
     channelMemory.install();

@@ -8,6 +8,9 @@ module.exports = (env = {}) => ({
     entry: './src/plugin.js',
     output: {
         filename: 'plugin-asl.js',
+        // Chunks loaded on demand sit next to the locales and are found from the plugin's own
+        // script (the default publicPath 'auto'); the hash keeps a cached chunk from going stale.
+        chunkFilename: 'plugin-asl/[name].[contenthash:8].js',
         path: path.resolve(__dirname, 'dist'),
     },
     module: {
@@ -63,7 +66,7 @@ module.exports = (env = {}) => ({
             message: /export 'default' \(imported as 'style\d+'\) was not found/,
         },
     ],
-    // A Kiwi plugin ships as a single script: code-splitting/size hints don't apply.
+    // One main script, plus small chunks loaded on demand: size hints don't apply.
     performance: { hints: false },
     devtool: env.srcmap ? 'source-map' : false,
     devServer: {

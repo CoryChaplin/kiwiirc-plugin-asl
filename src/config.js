@@ -160,6 +160,24 @@ const defaultConfig = {
     // none. The menus list the reasons of these aliases, after the default kick reason
     // when this is empty.
     modReasons: [],
+
+    // Safe place (libs/safespace/). `mode` is its only switch:
+    //   off    nothing is installed (also the kill switch)
+    //   dry    groups are drawn and measured, nothing shows; the default filters are run on
+    //          received private messages to count what they would have kept out
+    //   trial  newcomers are drawn into two halves, earlier idents get the view
+    //   all    everyone gets the view, newcomers the default filters
+    // launchedAt (YYYY-MM-DD): idents born before it are regulars and never drawn; set it for
+    // dry as well. Changing trial.id draws everyone again. allowForce lets ?safespace=test or
+    // ?safespace=habituee show a half to the team (measured apart).
+    safeSpace: {
+        mode: 'off',
+        launchedAt: '',
+        trial: { id: 'safe_space_1', split: 0.5 },
+        lists: { sexuel: [] },
+        exempt: ['NickServ', 'ChanServ', 'MemoServ', 'OperServ', 'BotServ', 'HostServ'],
+        allowForce: false,
+    },
 };
 
 export function setDefaults() {

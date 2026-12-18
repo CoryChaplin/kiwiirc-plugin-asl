@@ -1,10 +1,11 @@
 /**
  * What the irception ident remembers about itself, for measurement only.
  *
- * A record reads "<ident>|<born>|<sent>|<last>|<days>":
+ * A record reads "<ident>|<born>|<sent>|<last>|<days>|<bets>":
  * - born: its birth date (YYYY-MM-DD), written once when the ident is created;
  * - sent: the one-time events already sent for it (see returns.js);
- * - last, days: the last local day it was seen, and how many distinct days it has been seen.
+ * - last, days: the last local day it was seen, and how many distinct days it has been seen;
+ * - bets: the half it was drawn into for each bet, "<bet>:<half>" joined by "+" (safespace/).
  * It names the ident it describes, so a record left behind by an older ident never applies to a
  * newer one. It sits in the same browser tiers as the ident (localStorage, cookie, IndexedDB,
  * Cache Storage), so it is wiped with it, and only then.
@@ -16,8 +17,13 @@ import { isDate } from '../activity.js';
 const META_KEY = 'irc_ident_meta';
 const CACHE_META_KEY = '/ident-meta';
 
+// Writers that do not know about bets (returns.js) must not wipe them: the bets last read or
+// written on this page fill in when a writer leaves them out.
+let knownBets = {};
+
 function recordOf(ident, meta) {
-    return [ident, meta.born || '', meta.sent || '', meta.last || '', meta.days || 0].join('|');
+    let bets = typeof meta.bets === 'string' ? meta.bets : (knownBets[ident] || '');
+    return [ident, meta.born || '', meta.sent || '', meta.last || '', meta.days || 0, bets].join('|');
 }
 
 function metaOf(record, ident) {
@@ -29,6 +35,7 @@ function metaOf(record, ident) {
         sent: parts[2] || '',
         last: isDate(parts[3]) ? parts[3] : '',
         days: parseInt(parts[4], 10) || 0,
+        bets: parts[5] || '',
     };
 }
 
@@ -57,6 +64,7 @@ async function cacheGet() {
 
 export function storeIdentMeta(ident, meta) {
     let record = recordOf(ident, meta);
+    knownBets[ident] = record.split('|')[5];
     try { localStorage.setItem(META_KEY, record); } catch (e) { /* unavailable */ }
     writeCookie(META_KEY, record, 365);
     return Promise.all([idbPut(record, META_KEY), cachePut(record)]);
@@ -68,7 +76,7 @@ export function storeIdentBirth(ident, date) {
     return storeIdentMeta(ident, { born: date });
 }
 
-// The record of `ident` ({ born, sent, last, days }), or null. Like the ident, it is read from
+// The record of `ident` ({ born, sent, last, days, bets }), or null. Like the ident, it is read from
 // the first tier that still holds it, then written back to all of them.
 export async function loadIdentMeta(ident) {
     if (!ident) return null;

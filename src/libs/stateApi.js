@@ -59,8 +59,9 @@ function ownGecos(net) {
         || '';
 }
 
-function profile() {
-    let net = kiwi.state.getActiveNetwork();
+// Our own declared A/S/L ({ a, s, l }) on `net`, or null when unreadable. Inside the plugin only:
+// it carries the exact age.
+export function ownAsl(net) {
     if (!net) {
         return null;
     }
@@ -71,6 +72,11 @@ function profile() {
         let gecos = ownGecos(net);
         asl = gecos ? utils.parseGecos(gecos).asl : null;
     }
+    return asl || null;
+}
+
+function profile() {
+    let asl = ownAsl(kiwi.state.getActiveNetwork());
     if (!asl) {
         return null;
     }
