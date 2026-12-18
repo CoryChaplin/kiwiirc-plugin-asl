@@ -11,6 +11,7 @@
  *
  *   identMeta.js  the ident's birth date and marks, stored next to it
  *   identAges.js  the age of the two identifiers (irception ident, `_ga` cookie)
+ *   presence.js   her gestures on this device: when a stretch of presence began
  *   returns.js    nouvelle, retour_j1_7, retour_j1_30, retour_2j_14
  *   contacts.js   the people she exchanged with, as salted fingerprints
  *   journey.js    the first steps of a session (private messages, channels, exchanges)
