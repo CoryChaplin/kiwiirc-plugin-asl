@@ -5,14 +5,19 @@
  * spoke, whether anyone answered, whom and where she found again.
  *
  *   pv_inconnu_recu        someone she has not exchanged with opens a private conversation
- *                          (minutes, salon_commun, expediteur_enregistre: oui | non | inconnu)
+ *                          (minutes, salon_commun, expediteur_enregistre: oui | non | inconnu,
+ *                          rang_10min)
  *   pv_issue               how that conversation ended (closed tab, or page left):
- *                          bloque > signale > echange > bref > sans_reponse
+ *                          bloque > signale > echange > bref > sans_reponse (issue, rang_10min)
  *   salon_prise_de_parole  her first message in a channel this session (salon_vivant, minutes)
  *   salon_reponse          someone mentions her in that channel within REPLY_WINDOW_MIN
  *   premier_echange        her first exchange this session (lieu: prive | salon)
  *   salon_retrouve         she speaks again in a channel she spoke in on another day
  *   relation               a private exchange with someone met on another day
+ *
+ * rang_10min is how many strangers' conversations reached her in the 10 minutes up to this one,
+ * this one included; a conversation keeps the rank it had when it opened. A conversation that a
+ * filter keeps from opening never reaches this module, so it is counted after the filters.
  *
  * A stranger's first private message, when she shares no channel with the sender, costs one WHO,
  * to leave bots out (see askSender).
@@ -42,6 +47,7 @@ export const EXCHANGE_MIN = 3; // messages from each side (private), from her (c
 export const REPLY_WINDOW_MIN = 5;
 export const LIVE_WINDOW_MIN = 10; // a live channel: LIVE_MIN_SPEAKERS other people spoke
 export const LIVE_MIN_SPEAKERS = 5; // in it during the last LIVE_WINDOW_MIN minutes
+export const RANK_WINDOW_MIN = 10;
 const SALONS_KEY = 'asl_salons';
 const SALONS_RETENTION_DAYS = 30;
 const MINUTE = 60000;
@@ -99,6 +105,7 @@ export function createJourney(deps) {
     let startedAt = null;
     let convs = new Map();
     let unknownSeen = new Set(); // a stranger counts once per session, however many tabs
+    let unknownTimes = []; // when each stranger's conversation reached her, oldest first
     let speakers = new Map(); // channel → Map(other nick → last time)
     let herCount = new Map(); // channel → her messages this session
     let salonsToday = new Set();
@@ -116,6 +123,11 @@ export function createJourney(deps) {
         if (firstExchange) return;
         firstExchange = true;
         emit('premier_echange', { lieu: lieu });
+    }
+    function rankOf(time) {
+        unknownTimes = unknownTimes.filter((t) => time - t < RANK_WINDOW_MIN * MINUTE);
+        unknownTimes.push(time);
+        return unknownTimes.length;
     }
     function liveSpeakers(channel, time) {
         let seen = speakers.get(channel);
@@ -191,11 +203,13 @@ export function createJourney(deps) {
                     let enregistre = val(m.expediteurEnregistre) || 'inconnu';
                     if (enregistre === 'inconnu' && who && who.enregistre) enregistre = who.enregistre;
                     conv.unknown = true;
+                    conv.rank = rankOf(m.time);
                     unknownSeen.add(m.key);
                     emit('pv_inconnu_recu', {
                         minutes: minutes(m.time),
                         salon_commun: commun,
                         expediteur_enregistre: enregistre,
+                        rang_10min: conv.rank,
                     });
                 }
             }
@@ -214,7 +228,9 @@ export function createJourney(deps) {
         let conv = convs.get(key);
         if (!conv) return;
         convs.delete(key);
-        if (conv.unknown) emit('pv_issue', { issue: issueOf(conv, deps.isBlocked(conv.nick)) });
+        if (conv.unknown) {
+            emit('pv_issue', { issue: issueOf(conv, deps.isBlocked(conv.nick)), rang_10min: conv.rank });
+        }
     }
 
     function enqueue(fn) {
