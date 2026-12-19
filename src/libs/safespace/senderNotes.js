@@ -54,7 +54,7 @@ function settleRefused(net, target) {
     return pending.refuse(target).filter((m) => PM_TYPES.indexOf(m.type) !== -1);
 }
 
-function removeMessage(buffer, message) {
+export function removeMessage(buffer, message) {
     let obj = buffer.messagesObj;
     let idx = obj.messages.indexOf(message);
     if (idx === -1) return;

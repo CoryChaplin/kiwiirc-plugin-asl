@@ -9,7 +9,9 @@
  *   assignment.js  the half each newcomer is drawn into, stored next to the ident
  *   measure.js     the events, and the group the analytics relay adds to them
  *   dry.js         the dry run: the default filters judged after the fact, counted, not applied
- *   rules/         the rules, a chunk loaded on demand
+ *   rules/         the rules, a chunk loaded on demand: the gate's engine, the masks inside an
+ *                  open conversation
+ *   gate.js        the gate's listener, before Kiwi: PMs that open a conversation
  *   settings.js    her settings: what she chose, else the preset of her group
  *   serverModes.js the settings the server enforces (+c, +R, +I), set at each connection
  *   senderNotes.js the sender's side of a server refusal, one note per series
@@ -90,6 +92,7 @@ export function installSafeSpace() {
                 universEnreg: get('univers_enreg'),
                 mots: get('mots'),
                 motsAction: get('mots_action'),
+                liens: current.minor || get('liens'),
                 sexuelOn: sexuel === 'toujours' ||
                     (sexuel === 'sauf_salon_sexe' && kiwi.state.pluginASL.universe() !== 'sexe'),
                 minor: current.minor,

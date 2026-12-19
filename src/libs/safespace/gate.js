@@ -10,11 +10,14 @@
  * Until the chunk has arrived, a line that may open a conversation is held here as it came; the
  * engine sorts the queue when it arrives, or the queue is put back if it cannot within TIMEOUT_MS.
  * Lines put back carry a token, so they are not held again.
+ *
+ * The chunk also brings the masks inside an open conversation (rules/masks.js), installed with it.
  */
 
 import * as measure from './measure.js';
 import * as utils from '../utils.js';
 import { senderProfile, useWhois, TIMEOUT_MS } from './profile.js';
+import { removeMessage } from './senderNotes.js';
 
 let opts = null;
 let engine = null;
@@ -70,6 +73,7 @@ export function load() {
                 forget: (filtre) => measure.forgetVerdicts('pv_ecarte', filtre),
                 timeoutMs: TIMEOUT_MS,
             });
+            mod.installMasks(engine.filters, opts, { emit: measure.emit, removeMessage: removeMessage });
             flush((q) => engine.queued(q.command, q.event, q.net, q.line, q.at));
         })
         .catch(() => {

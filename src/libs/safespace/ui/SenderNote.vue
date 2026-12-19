@@ -45,16 +45,4 @@ export default {
 };
 </script>
 
-<style>
-.kiwi-asl-ss-note {
-    padding: 4px 12px 8px;
-}
-
-/* Kiwi does not reset buttons: the font would be the browser's. */
-.kiwi-asl-ss-note__act {
-    display: inline-flex;
-    align-items: center;
-    margin-top: 6px;
-    font-family: inherit;
-}
-</style>
+<style src="./note.css"></style>

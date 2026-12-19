@@ -98,5 +98,13 @@
     "ss_note_rule_c": "To send them a private message, you need to share a channel: it's a Safe place setting of theirs.",
     "ss_note_rule_cut": "You no longer share a channel: to send them a private message, you need to share one. It's a Safe place setting of theirs.",
     "ss_note_rule_R": "Only registered nicks can send them private messages. Registering yours is free, and you keep it.",
-    "ss_note_register": "Register my nick"
+    "ss_note_register": "Register my nick",
+    "ss_ret_link": "Link hidden · show",
+    "ss_ret_link_aria": "Hidden link, show it",
+    "ss_ret_photo": "Photo hidden · show",
+    "ss_ret_photo_aria": "Hidden photo, show it",
+    "ss_ret_message": "Message hidden · show",
+    "ss_ret_message_aria": "Hidden message, show it",
+    "ss_links_offer": "Show {{nick}}'s links without waiting, in this conversation?",
+    "ss_links_allow": "Always allow their links"
 }

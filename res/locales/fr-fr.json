@@ -98,5 +98,13 @@
     "ss_note_rule_c": "Pour lui écrire en PV, il faut être dans un même salon : c'est un réglage de sa Safe place.",
     "ss_note_rule_cut": "Vous ne partagez plus de salon : pour lui écrire en PV, il faut en partager un. C'est un réglage de sa Safe place.",
     "ss_note_rule_R": "Seuls les pseudos enregistrés peuvent lui écrire en PV. Enregistrer le tien est gratuit, et tu le gardes.",
-    "ss_note_register": "Enregistrer mon pseudo"
+    "ss_note_register": "Enregistrer mon pseudo",
+    "ss_ret_link": "Lien masqué · afficher",
+    "ss_ret_link_aria": "Lien masqué, l'afficher",
+    "ss_ret_photo": "Photo masquée · afficher",
+    "ss_ret_photo_aria": "Photo masquée, l'afficher",
+    "ss_ret_message": "Message masqué · afficher",
+    "ss_ret_message_aria": "Message masqué, l'afficher",
+    "ss_links_offer": "Afficher les liens de {{nick}} sans attendre, dans cette conversation ?",
+    "ss_links_allow": "Toujours autoriser ses liens"
 }

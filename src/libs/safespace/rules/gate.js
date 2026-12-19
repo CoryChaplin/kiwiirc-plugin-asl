@@ -231,6 +231,8 @@ export function createGate(ctx) {
             if (!info || judge(net, info) === 'pass') ctx.release(net, { nick: event.nick, line: raw });
         },
         counts: () => counters.counts(),
+        // The text filters as they are now, for the masks inside an open conversation.
+        filters: filters,
         // She changed a setting: every sender kept out is judged again.
         reset: () => forget(null),
     };
