@@ -42,6 +42,7 @@ import { localDate, daysBetween, isDate } from '../activity.js';
 import * as utils from '../utils.js';
 import * as reportCooldown from '../reportCooldown.js';
 import { waitSettled } from './settle.js';
+import { senderProfile, salonCommun } from '../safespace/profile.js';
 
 export const EXCHANGE_MIN = 3; // messages from each side (private), from her (channel)
 export const REPLY_WINDOW_MIN = 5;
@@ -294,71 +295,17 @@ export function isBotSender(user, tags) {
 }
 
 // Is a stranger who opens a private conversation a bot (WHO flag of +B), and is it logged in to an
-// account? Sharing a channel with her, Kiwi's channel WHO already tells (or is about to, during
-// the burst): wait for its flags. Otherwise, one WHO on the sender. Unanswered within
-// WHO_TIMEOUT_MS: null, and the sender counts as a person.
-export const WHO_TIMEOUT_MS = 5000;
-const FLAGS_POLL_MS = 250;
-
-export function whoAnswer(users, nick, same) {
-    let user = (users || []).find((u) => u && u.nick && same(u.nick, nick));
-    if (!user) return null;
-    let enregistre = 'inconnu';
-    if (typeof user.account === 'string') enregistre = user.account ? 'oui' : 'non';
-    else if (typeof user.registered === 'boolean') enregistre = user.registered ? 'oui' : 'non';
-    return { bot: user.bot === true, enregistre: enregistre };
-}
-
-function flagsAnswer(user) {
-    let flags = user.whoFlags || {};
-    let enregistre = 'inconnu';
-    if (user.account || flags.registered === true) enregistre = 'oui';
-    else if (flags.registered === false) enregistre = 'non';
-    return { bot: flags.bot === true, enregistre: enregistre };
-}
-
-function waitFlags(net, nick) {
-    return new Promise((resolve) => {
-        let waited = 0;
-        (function poll() {
-            let user = kiwi.state.getUser(net.id, nick);
-            if (user && user.hasWhoFlags) {
-                resolve(flagsAnswer(user));
-            } else if (waited >= WHO_TIMEOUT_MS) {
-                resolve(null);
-            } else {
-                waited += FLAGS_POLL_MS;
-                setTimeout(poll, FLAGS_POLL_MS);
-            }
-        })();
+// account? Asked through the Safe place's shared profile (safespace/profile.js): sharing a channel
+// with her, Kiwi's channel WHO tells; otherwise one WHO, the same the gate may already have sent.
+// Unanswered: null, and the sender counts as a person.
+function askSender(net, nick) {
+    return senderProfile(net, nick).then((profile) => {
+        if (!profile) return null;
+        let enregistre = 'inconnu';
+        if (profile.registered === true) enregistre = 'oui';
+        else if (profile.registered === false) enregistre = 'non';
+        return { bot: profile.bot, enregistre: enregistre };
     });
-}
-
-function askSender(net, nick, commun) {
-    return commun === 'oui' ? waitFlags(net, nick) : whoSender(net, nick);
-}
-
-function whoSender(net, nick) {
-    return new Promise((resolve) => {
-        let timer = setTimeout(() => resolve(null), WHO_TIMEOUT_MS);
-        try {
-            net.ircClient.who(nick, (event) => {
-                clearTimeout(timer);
-                resolve(whoAnswer(event && event.users, nick, (a, b) => net.ircClient.caseCompare(a, b)));
-            });
-        } catch (e) {
-            clearTimeout(timer);
-            resolve(null);
-        }
-    });
-}
-
-// Does the sender share a channel with her right now? What the server's `+c` (commonchans) checks.
-// 'inconnu' while a channel she is in has no user list yet (the NAMES burst is still running).
-function salonCommun(net, nick) {
-    let channels = net.buffers.filter((b) => b.isChannel() && b.joined);
-    if (channels.some((b) => b.hasNick(nick))) return 'oui';
-    return channels.some((b) => Object.keys(b.users).length === 0) ? 'inconnu' : 'non';
 }
 
 // Is the sender logged in to a services account? What the server's `+R` checks. With account-tag
@@ -449,7 +396,7 @@ export function install() {
                 bot: () => isBot(net, buffer.name, tags),
                 salonCommun: self ? undefined : () => salonCommun(net, message.nick),
                 expediteurEnregistre: self ? undefined : () => expediteurEnregistre(net, message.nick, tags),
-                who: self ? undefined : (commun) => askSender(net, message.nick, commun).then((who) => {
+                who: self ? undefined : () => askSender(net, message.nick).then((who) => {
                     if (who && who.bot) bots.add(message.nick.toLowerCase());
                     return who;
                 }),

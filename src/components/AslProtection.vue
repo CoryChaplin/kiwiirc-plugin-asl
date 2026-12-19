@@ -311,6 +311,12 @@ export default {
             // payload: { network, user } — toggle ignore + reversible toast.
             // Everything below acts on the captured payload (never this.target), so a
             // block firing while the report modal is open can't corrupt the report.
+            // silent: blocked without a word (the Safe place's masked words, at a first message
+            // that opened nothing): never an unblock, no toast, no note.
+            if (payload.silent) {
+                if (!payload.user.ignore) this.toggleIgnore(payload);
+                return;
+            }
             this.toggleIgnore(payload);
             if (payload.user.ignore) {
                 this.notifyBlocked(payload);

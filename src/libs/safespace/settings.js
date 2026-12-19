@@ -16,14 +16,31 @@
  *   hide    her channels stay out of her WHOIS; women only            (server, +I)
  *   liens   links and photos masked until both sides wrote 3 messages
  *   sexuel  crude openings kept out: sauf_salon_sexe | toujours | jamais
+ *   genres  { femmes, hommes, autres }: who may open a conversation (at least one stays)
+ *   age     [min, max], or null for the full range
+ *   univers keep out people in an adult channel; univers_enreg: unless registered
+ *   mots    her masked words; mots_action: masquer | bloquer
  */
 
 const PREFIX = 'plugin-asl.safespace.';
 
-export const KEYS = ['salons', 'enreg', 'hide', 'liens', 'sexuel'];
+export const KEYS = ['salons', 'enreg', 'hide', 'liens', 'sexuel', 'genres', 'age', 'univers', 'univers_enreg',
+    'mots', 'mots_action'];
 
 // Nothing on: what anyone outside the Safe place has today.
-const NONE = Object.freeze({ salons: false, enreg: false, hide: false, liens: false, sexuel: 'jamais' });
+const NONE = Object.freeze({
+    salons: false,
+    enreg: false,
+    hide: false,
+    liens: false,
+    sexuel: 'jamais',
+    genres: Object.freeze({ femmes: true, hommes: true, autres: true }),
+    age: null,
+    univers: false,
+    univers_enreg: false,
+    mots: Object.freeze([]),
+    mots_action: 'masquer',
+});
 
 const PROTECTIVE = Object.freeze({ salons: true, liens: true, sexuel: 'sauf_salon_sexe' });
 const PRESETS = Object.freeze({
@@ -37,6 +54,7 @@ const kiwiStore = {
 };
 
 let store = kiwiStore;
+let listeners = [];
 
 // Tests run without Kiwi.
 export function useStore(other) {
@@ -60,4 +78,19 @@ export function get(key, preset) {
 export function choose(key, value) {
     if (KEYS.indexOf(key) === -1) return;
     store.set(key, value);
+    listeners.forEach((fn) => fn(key, value));
+}
+
+// Called after each choice: the gate forgets its verdicts, the server modes follow.
+export function onChange(fn) {
+    listeners.push(fn);
+}
+
+// "Accept new PMs" is Kiwi's lock, inverted: the view and the rail write the same state.
+export function acceptsNew() {
+    return !kiwi.state.setting('buffers.block_pms');
+}
+
+export function setAcceptsNew(on) {
+    kiwi.state.setting('buffers.block_pms', !on);
 }

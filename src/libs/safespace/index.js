@@ -25,6 +25,7 @@ import * as dry from './dry.js';
 import * as settings from './settings.js';
 import * as serverModes from './serverModes.js';
 import * as senderNotes from './senderNotes.js';
+import * as gate from './gate.js';
 
 // The dry run draws under a bet of its own, so the real draw starts from scratch.
 export const DRY_BET = 'safe_space_dry';
@@ -37,6 +38,14 @@ function identOf(net) {
 function isWoman(net) {
     let asl = ownAsl(net);
     return !!(asl && asl.s === '_female');
+}
+
+const AGE_TOP = 99;
+
+// The age range she set, or null when it is the full range (from the youngest allowed to 99).
+function ageRange(range, youngest) {
+    if (!Array.isArray(range) || range.length !== 2) return null;
+    return (range[0] <= youngest && range[1] >= AGE_TOP) ? null : range;
 }
 
 function forcedFromUrl() {
@@ -59,8 +68,42 @@ export function installSafeSpace() {
     let forced = cfg.allowForce ? forcedFromUrl() : null;
     let current = { groupe: null, caps: null, minor: false };
 
+    let youngest = parseInt((config.getSetting('allowedAge') || {}).min, 10) || 15;
+    let lastNet = null;
+    let get = (key) => settings.get(key, current.caps && current.caps.preset);
+
     measure.install(() => current.groupe);
     senderNotes.install(() => !!(current.caps && current.caps.senderNotes));
+
+    // What the gate judges with, read at each message: her settings, and whether the crude filter
+    // is on right now (by default it follows her channels: off while an adult one is open).
+    gate.install({
+        active: () => !!(current.caps && current.caps.browserFilters),
+        lists: cfg.lists,
+        exempt: cfg.exempt,
+        settings() {
+            let sexuel = get('sexuel');
+            return {
+                genres: get('genres'),
+                age: current.minor ? null : ageRange(get('age'), youngest),
+                univers: get('univers'),
+                universEnreg: get('univers_enreg'),
+                mots: get('mots'),
+                motsAction: get('mots_action'),
+                sexuelOn: sexuel === 'toujours' ||
+                    (sexuel === 'sauf_salon_sexe' && kiwi.state.pluginASL.universe() !== 'sexe'),
+                minor: current.minor,
+            };
+        },
+    });
+
+    // A setting changed: the senders kept out are judged again, the server modes follow.
+    settings.onChange(() => {
+        gate.reset();
+        if (lastNet && current.caps && current.caps.serverModes) {
+            serverModes.apply(lastNet, serverModes.wantedModes(get, isWoman(lastNet)), lastNet.nick);
+        }
+    });
 
     // `nick`: at registration Kiwi has not stored our nick on the network yet.
     function decide(net, ident, meta, nick) {
@@ -73,11 +116,12 @@ export function installSafeSpace() {
         }
         let result = exposure(switches, { identBirth: born, age: age, assignment: assignment, forced: forced });
         current = { groupe: result.groupe, caps: result.caps, minor: result.groupe === 'mineur' };
+        lastNet = net;
 
-        let get = (key) => settings.get(key, current.caps.preset);
         let wanted = current.caps.serverModes ? serverModes.wantedModes(get, isWoman(net)) : '';
         serverModes.apply(net, wanted, nick || net.nick);
 
+        if (current.caps.browserFilters) gate.load();
         if (current.caps.rulesSimulated) {
             dry.start({
                 active: () => !!(current.caps && current.caps.rulesSimulated),
