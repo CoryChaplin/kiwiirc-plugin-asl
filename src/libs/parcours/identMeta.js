@@ -76,6 +76,17 @@ export function storeIdentBirth(ident, date) {
     return storeIdentMeta(ident, { born: date });
 }
 
+// The record of `ident` from the tiers that answer at once (localStorage, cookie), or null. For
+// what must happen before anything else on connection; loadIdentMeta still reads every tier.
+export function readIdentMetaNow(ident) {
+    if (!ident) return null;
+    let fromStorage = null;
+    try { fromStorage = localStorage.getItem(META_KEY); } catch (e) { /* unavailable */ }
+    let meta = metaOf(fromStorage, ident) || metaOf(readCookie(META_KEY), ident);
+    if (meta) knownBets[ident] = meta.bets;
+    return meta;
+}
+
 // The record of `ident` ({ born, sent, last, days, bets }), or null. Like the ident, it is read from
 // the first tier that still holds it, then written back to all of them.
 export async function loadIdentMeta(ident) {

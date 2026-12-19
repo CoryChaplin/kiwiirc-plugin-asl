@@ -8,15 +8,17 @@
  *
  * groupe: aucun | temoin | test | habituee | mineur | equipe
  * caps:   view, rail, preset ('test' | 'habituee' | null), card, announce, browserFilters,
- *         serverModes, contentMasks, minorRules, measure, senderNotes, rulesSimulated
+ *         serverModes, contentMasks, minorRules, measure, senderNotes,
+ *         rulesSimulated
  *
  * - A declared age under 18 makes a minor, whatever the draw or the ident: protection is not
  *   drawn for minors.
  * - An ident born on or after launchedAt is a newcomer, drawn into test or temoin; any other
  *   ident (born before, or undated) is a regular.
- * - Sender notes explain a server refusal and are not part of the test: everyone gets them as
- *   soon as the mode is not off.
- * - dry shows nothing to anyone; those who would have default filters have them simulated.
+ * - Sender notes (a server refusal explained) are not part of the test: everyone gets them
+ *   once the Safe place is live (trial, all).
+ * - dry shows nothing to anyone, notes included; those who would have default filters have
+ *   them simulated.
  * - all gives the view to everyone and the newcomers' preset to every newcomer.
  */
 
@@ -94,11 +96,12 @@ export function exposure(config, person) {
     let profile = profileOf(groupe, forced);
     let visible = VISIBLE[profile];
     let filtered = profile !== 'temoin';
-    let caps = Object.assign({}, NO_CAPS, { measure: true, senderNotes: true });
+    let caps = Object.assign({}, NO_CAPS, { measure: true });
     if (mode === 'dry') {
         caps.rulesSimulated = filtered;
     } else {
-        Object.assign(caps, visible, filtered ? FILTERS : {});
+        // For everyone, whatever their half: the notes explain a refusal from the server.
+        Object.assign(caps, visible, filtered ? FILTERS : {}, { senderNotes: true });
     }
     return { groupe: groupe, caps: caps };
 }

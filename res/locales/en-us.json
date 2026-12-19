@@ -92,5 +92,11 @@
     "form_config_error": "Service temporarily unavailable — try again in a moment.",
     "retry": "Retry",
     "accept_terms": "Accept Terms and Conditions",
-    "captcha_failed": "Anti-bot check failed. Please reload the page."
+    "captcha_failed": "Anti-bot check failed. Please reload the page.",
+    "ss_note_lead_one": "{{nick}} did not get your message.",
+    "ss_note_lead_many": "{{nick}} did not get your messages.",
+    "ss_note_rule_c": "To send them a private message, you need to share a channel: it's a Safe place setting of theirs.",
+    "ss_note_rule_cut": "You no longer share a channel: to send them a private message, you need to share one. It's a Safe place setting of theirs.",
+    "ss_note_rule_R": "Only registered nicks can send them private messages. Registering yours is free, and you keep it.",
+    "ss_note_register": "Register my nick"
 }

@@ -92,5 +92,11 @@
     "form_config_error": "Service temporairement indisponible — réessayez dans un instant.",
     "retry": "Réessayer",
     "accept_terms": "Accepter les conditions",
-    "captcha_failed": "La vérification anti-robot a échoué. Rechargez la page."
+    "captcha_failed": "La vérification anti-robot a échoué. Rechargez la page.",
+    "ss_note_lead_one": "{{nick}} n'a pas reçu ton message.",
+    "ss_note_lead_many": "{{nick}} n'a pas reçu tes messages.",
+    "ss_note_rule_c": "Pour lui écrire en PV, il faut être dans un même salon : c'est un réglage de sa Safe place.",
+    "ss_note_rule_cut": "Vous ne partagez plus de salon : pour lui écrire en PV, il faut en partager un. C'est un réglage de sa Safe place.",
+    "ss_note_rule_R": "Seuls les pseudos enregistrés peuvent lui écrire en PV. Enregistrer le tien est gratuit, et tu le gardes.",
+    "ss_note_register": "Enregistrer mon pseudo"
 }

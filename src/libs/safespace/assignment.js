@@ -43,14 +43,16 @@ export function formatBets(bets) {
 }
 
 /**
- * The half of `ident` for `trial` ({ id, split }), drawn and stored on first use. `meta` is the
+ * The half of `ident` for `trial` ({ id, split }), drawn on first use and stored without waiting:
+ * the draw is a hash, so the half is known at once and the same if storing fails. `meta` is the
  * ident's record (loadIdentMeta); without one the ident is undated and never drawn.
  */
-export async function assignmentOf(ident, meta, trial) {
+export function assignmentOf(ident, meta, trial) {
     if (!ident || !meta || !trial || !/^[a-z0-9_]+$/.test(trial.id || '')) return null;
     let bets = parseBets(meta.bets);
     if (bets[trial.id]) return bets[trial.id];
     bets[trial.id] = draw(ident, trial.id, trial.split);
-    await storeIdentMeta(ident, Object.assign({}, meta, { bets: formatBets(bets) })).catch(() => {});
+    meta.bets = formatBets(bets);
+    storeIdentMeta(ident, Object.assign({}, meta)).catch(() => {});
     return bets[trial.id];
 }
