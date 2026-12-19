@@ -21,7 +21,8 @@
         "dev": "webpack serve",
         "lint:eslint": "eslint .",
         "lint:stylelint": "stylelint \"src/**/*.{vue,htm,html,css,less}\"",
-        "lint": "yarn lint:eslint && yarn lint:stylelint"
+        "lint": "yarn lint:eslint && yarn lint:stylelint",
+        "test": "node --test tests/unit/*.test.mjs"
     },
     "devDependencies": {
         "@babel/core": "^8.1.5",

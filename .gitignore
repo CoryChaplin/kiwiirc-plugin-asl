@@ -4,3 +4,5 @@ dist/
 yarn.lock
 yarn-error.log
 tests/coverage/.yarn/install-state.gz
+tests/probes/shots/
+__pycache__/

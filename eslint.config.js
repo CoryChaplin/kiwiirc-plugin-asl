@@ -27,6 +27,22 @@ module.exports = [
     },
 
     {
+        // Node suites: they stub the browser and the kiwi global themselves.
+        files: ['tests/**/*.mjs'],
+        languageOptions: {
+            sourceType: 'module',
+            globals: {
+                ...globals.node,
+                kiwi: 'writable',
+                window: 'writable',
+                document: 'writable',
+                localStorage: 'writable',
+                __jar: 'readonly',
+            },
+        },
+    },
+
+    {
         files: ['*.config.js'],
         languageOptions: {
             sourceType: 'commonjs',
@@ -71,6 +87,15 @@ module.exports = [
             'vue/require-prop-types': 'off',
             'vue/singleline-html-element-content-newline': 'off',
             'vue/v-slot-style': 'off',
+        },
+    },
+
+    {
+        files: ['tests/**/*.mjs'],
+        rules: {
+            'no-console': 'off',
+            // The stubs mimic irc-framework, whose callbacks take the result first.
+            'n/no-callback-literal': 'off',
         },
     },
 ];
