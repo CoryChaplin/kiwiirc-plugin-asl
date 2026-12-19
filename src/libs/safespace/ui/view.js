@@ -20,7 +20,7 @@ export function closeView() {
     if (trigger && document.body.contains(trigger)) trigger.focus();
 }
 
-// depuis: rail | carte | annonce | note
+// depuis: rail | carte | annonce | note | jeu
 export function openView(depuis) {
     if (current) return;
     shared.api.emit('safe_space_ouvert', { depuis: depuis });

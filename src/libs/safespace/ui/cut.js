@@ -7,7 +7,8 @@
  * when a shared channel comes back. Nothing when he quit: Kiwi says it already.
  *
  * Shared channels are read from the clients' member lists: no request. While a joined channel's
- * list is still unknown, nothing is said.
+ * list is still unknown, nothing is said. When a game with him is paused by the same cut, the
+ * games say it (plugin-kiwi-games.pause): one message is enough, this note steps aside.
  */
 
 import { shared, t, escapeHtml } from './shared.js';
@@ -16,6 +17,7 @@ import ActionNote from './ActionNote.vue';
 
 let Note = null;
 let notes = new Map(); // net.id|nick → note message
+let paused = new Set(); // net.id|nick of a game paused by the cut
 
 function same(a, b) {
     return String(a || '').toLowerCase() === String(b || '').toLowerCase();
@@ -36,7 +38,7 @@ function check(net, nick) {
     let key = net.id + '|' + nick.toLowerCase();
     let joined = channels(net);
     let note = notes.get(key);
-    if (joined.some((b) => b.hasNick(nick))) {
+    if (joined.some((b) => b.hasNick(nick)) || paused.has(key)) {
         if (note) {
             notes.delete(key);
             shared.api.removeMessage(buffer, note);
@@ -71,4 +73,11 @@ export function install() {
     kiwi.on('irc.kick', (event, net) => event && net && later(net, event.kicked));
     kiwi.on('irc.join', (event, net) => event && net && later(net, event.nick));
     kiwi.on('irc.userlist', (event, net) => net && setTimeout(() => checkAll(net), 0));
+    kiwi.on('plugin-kiwi-games.pause', (event) => {
+        if (!event || !event.network || !event.nick) return;
+        let key = event.network.id + '|' + String(event.nick).toLowerCase();
+        if (event.paused) paused.add(key);
+        else paused.delete(key);
+        check(event.network, event.nick);
+    });
 }
