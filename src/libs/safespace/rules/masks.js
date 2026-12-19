@@ -168,7 +168,10 @@ export function installMasks(filters, o, k) {
         let key = convKey(net, buffer.name);
         if (offered.has(key) || allowed.has(key)) return;
         offered.add(key);
-        import(/* webpackChunkName: "safespace-ui" */ '../ui/LinksNote.vue').then((mod) => {
+        // The nick goes in bold in the middle of the sentence: placed after escaping.
+        let html = escapeHtml(t('ss_links_offer', { nick: '\u0001' }))
+            .replace('\u0001', '<b>' + escapeHtml(buffer.name) + '</b>');
+        import(/* webpackChunkName: "safespace-ui" */ '../ui/ActionNote.vue').then((mod) => {
             let note = null;
             note = kiwi.state.addMessage(buffer, {
                 time: message.time,
@@ -176,7 +179,12 @@ export function installMasks(filters, o, k) {
                 message: '',
                 type: 'safespace_note',
                 template: kiwi.Vue.extend(mod.default),
-                templateProps: { nick: buffer.name, allow: () => allow(net, buffer, note) },
+                templateProps: {
+                    icon: 'link',
+                    html: html,
+                    act: t('ss_links_allow'),
+                    run: () => allow(net, buffer, note),
+                },
             });
         }).catch(() => offered.delete(key));
     }

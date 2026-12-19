@@ -15,6 +15,8 @@
  *   settings.js    her settings: what she chose, else the preset of her group
  *   serverModes.js the settings the server enforces (+c, +R, +I), set at each connection
  *   senderNotes.js the sender's side of a server refusal, one note per series
+ *   ui/            her surfaces (rail entry, view, discovery, notes), a chunk loaded for those
+ *                  who see the Safe place
  */
 
 import * as config from '../../config.js';
@@ -75,6 +77,23 @@ export function installSafeSpace() {
     let get = (key) => settings.get(key, current.caps && current.caps.preset);
 
     measure.install(() => current.groupe);
+
+    // What her surfaces read and write, handed to the UI chunk: imported from there, these
+    // modules could no longer be merged into the main bundle.
+    let surfaces = null;
+    let api = {
+        caps: () => current.caps,
+        minor: () => current.minor,
+        net: () => lastNet,
+        woman: () => isWoman(lastNet),
+        youngest: youngest,
+        get: get,
+        choose: settings.choose,
+        anyChosen: settings.anyChosen,
+        counts: gate.counts,
+        emit: measure.emit,
+        removeMessage: senderNotes.removeMessage,
+    };
     senderNotes.install(() => !!(current.caps && current.caps.senderNotes));
 
     // What the gate judges with, read at each message: her settings, and whether the crude filter
@@ -125,6 +144,13 @@ export function installSafeSpace() {
         serverModes.apply(net, wanted, nick || net.nick);
 
         if (current.caps.browserFilters) gate.load();
+        if (current.caps.rail && !surfaces) {
+            surfaces = import(/* webpackChunkName: "safespace-ui" */ './ui/index.js')
+                .then((mod) => mod.install(api))
+                .catch(() => {
+                    surfaces = null; // try again at the next connection
+                });
+        }
         if (current.caps.rulesSimulated) {
             dry.start({
                 active: () => !!(current.caps && current.caps.rulesSimulated),

@@ -71,6 +71,11 @@ export function isChosen(key) {
     return value !== undefined && value !== null;
 }
 
+// Whether she changed anything yet: until then, the view says it was set for her.
+export function anyChosen() {
+    return KEYS.some(isChosen);
+}
+
 export function get(key, preset) {
     return isChosen(key) ? store.get(key) : defaultOf(key, preset);
 }
