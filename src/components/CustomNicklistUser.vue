@@ -16,16 +16,11 @@
     >
         <div v-if="props.m().shouldShowAvatars()" class="kiwi-avatar-container">
             <component
-                :is="injections.components.Avatar"
+                :is="injections.components.UserAvatar"
                 v-if="props.user"
                 :user="props.user"
-                size="small"
-            />
-            <component
-                :is="injections.components.AwayStatusIndicator"
                 :network="props.network"
-                :user="props.user"
-                :toggle="false"
+                size="small"
             />
         </div>
         <div v-else>
@@ -65,7 +60,7 @@ import { getSetting } from '../config.js';
 
 let AwayStatusIndicator = kiwi.require('components/AwayStatusIndicator');
 let TypingStatusIndicator = kiwi.require('components/TypingStatusIndicator');
-let Avatar = kiwi.require('components/Avatar');
+let UserAvatar = kiwi.require('components/UserAvatar');
 let TextFormatting = kiwi.require('helpers/TextFormatting');
 
 const methods = {
@@ -144,7 +139,7 @@ export default {
             default: {
                 AwayStatusIndicator,
                 TypingStatusIndicator,
-                Avatar,
+                UserAvatar,
             },
         },
     },
