@@ -7,7 +7,8 @@
  *   profile()  → { age, gender } | null         age as a range ('25-34'…) or 'nc' when the
  *                                               declared profile has no usable age;
  *                                               gender 'F' | 'M' | 'U'. null = unreadable
- *   universe() → 'sexe' | 'generaliste'         from the channels joined right now
+ *   universe(net?) → 'sexe' | 'generaliste'     from the channels joined right now on net
+ *                                                (the active network by default)
  *
  * By design it never returns the exact age, the location, the nick, the ident or the
  * activity dates: callers get classes, never values that single a person out.
@@ -83,8 +84,8 @@ function profile() {
     return { age: ageRange(asl.a), gender: genderCode(asl.s) };
 }
 
-function universe() {
-    let net = kiwi.state.getActiveNetwork();
+function universe(network) {
+    let net = network || kiwi.state.getActiveNetwork();
     let hot = kiwi.state.pluginASL.hotChannels;
     let joined = net ? net.buffers.filter((b) => b.isChannel() && b.joined) : [];
     let isHot = joined.some((b) => hot.has(b.name.replace(/^#/, '').toLowerCase()));

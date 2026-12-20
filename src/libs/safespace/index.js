@@ -14,6 +14,7 @@
  *   gate.js        the gate's listener, before Kiwi: PMs that open a conversation
  *   settings.js    her settings: what she chose, else the preset of her group
  *   serverModes.js the settings the server enforces (+c, +R, +I), set at each connection
+ *   network.js     the one network it lives on (safeSpace.network), told by the server's name
  *   senderNotes.js the sender's side of a server refusal, one note per series
  *   ui/            her surfaces (rail entry, view, discovery, notes), a chunk loaded for those
  *                  who see the Safe place
@@ -30,6 +31,7 @@ import * as settings from './settings.js';
 import * as serverModes from './serverModes.js';
 import * as senderNotes from './senderNotes.js';
 import * as gate from './gate.js';
+import * as network from './network.js';
 
 // The dry run draws under a bet of its own, so the real draw starts from scratch.
 export const DRY_BET = 'safe_space_dry';
@@ -73,7 +75,11 @@ export function installSafeSpace() {
     let current = { groupe: null, caps: null, minor: false };
 
     let youngest = parseInt((config.getSetting('allowedAge') || {}).min, 10) || 15;
+    network.configure(cfg.network);
+    // The network the Safe place decided on: every listener acts on it alone.
     let lastNet = null;
+    let decidedOn = {}; // net.id → decided on its current connection
+    let ours = (net) => !!net && net === lastNet && network.isSafeSpaceNetwork(net);
     let get = (key) => settings.get(key, current.caps && current.caps.preset);
 
     measure.install(() => current.groupe);
@@ -85,6 +91,7 @@ export function installSafeSpace() {
         caps: () => current.caps,
         minor: () => current.minor,
         net: () => lastNet,
+        ours: ours,
         woman: () => isWoman(lastNet),
         youngest: youngest,
         get: get,
@@ -94,12 +101,13 @@ export function installSafeSpace() {
         emit: measure.emit,
         removeMessage: senderNotes.removeMessage,
     };
-    senderNotes.install(() => !!(current.caps && current.caps.senderNotes));
+    senderNotes.install(() => !!(current.caps && current.caps.senderNotes), ours);
 
     // What the gate judges with, read at each message: her settings, and whether the crude filter
     // is on right now (by default it follows her channels: off while an adult one is open).
     gate.install({
         active: () => !!(current.caps && current.caps.browserFilters),
+        ours: ours,
         lists: cfg.lists,
         exempt: cfg.exempt,
         settings() {
@@ -113,7 +121,7 @@ export function installSafeSpace() {
                 motsAction: get('mots_action'),
                 liens: current.minor || get('liens'),
                 sexuelOn: sexuel === 'toujours' ||
-                    (sexuel === 'sauf_salon_sexe' && kiwi.state.pluginASL.universe() !== 'sexe'),
+                    (sexuel === 'sauf_salon_sexe' && kiwi.state.pluginASL.universe(lastNet) !== 'sexe'),
                 minor: current.minor,
             };
         },
@@ -154,6 +162,8 @@ export function installSafeSpace() {
         if (current.caps.rulesSimulated) {
             dry.start({
                 active: () => !!(current.caps && current.caps.rulesSimulated),
+                ours: ours,
+                net: () => lastNet,
                 minor: () => current.minor,
                 lists: cfg.lists,
                 exempt: cfg.exempt,
@@ -166,15 +176,41 @@ export function installSafeSpace() {
     // the first await, so the modes leave before Kiwi joins its channels. The record is read from
     // the tiers that answer at once; only when they have lost it are the slower ones awaited, and
     // the decision taken again with what they hold.
-    kiwi.on('irc.registered', (event, net) => {
+    function run(net, nick) {
+        decidedOn[net.id] = true;
         let ident = identOf(net);
         let meta = ident ? readIdentMetaNow(ident) : null;
-        serverModes.connected(net);
-        decide(net, ident, meta, event.nick);
+        decide(net, ident, meta, nick);
         if (ident && !meta) {
             loadIdentMeta(ident)
-                .then((found) => found && decide(net, ident, found))
+                .then((found) => found && decidedOn[net.id] && decide(net, ident, found))
                 .catch(() => {});
         }
+    }
+
+    // Another network after all (its 005 told so): take back what was set on it.
+    function withdraw(net) {
+        decidedOn[net.id] = false;
+        serverModes.apply(net, '', net.nick);
+        gate.releaseNet(net);
+        if (lastNet === net) {
+            lastNet = null;
+            current = { groupe: null, caps: null, minor: false };
+        }
+    }
+
+    // Behind KiwiBNC, each client that attaches gets a 001 of its own.
+    kiwi.on('irc.registered', (event, net) => {
+        serverModes.connected(net);
+        decidedOn[net.id] = false;
+        if (network.verdictOf(net) === true) run(net, event.nick);
+    });
+
+    // The server's name, in its 005: decide for a bouncer connection, confirm a direct one.
+    kiwi.on('irc.server options', (event, net) => {
+        if (!net || !network.declaredName(net) || !net.nick) return;
+        let isOurs = network.isSafeSpaceNetwork(net);
+        if (isOurs && !decidedOn[net.id]) run(net, net.nick);
+        else if (!isOurs && decidedOn[net.id]) withdraw(net);
     });
 }

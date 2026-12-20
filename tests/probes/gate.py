@@ -16,7 +16,7 @@ JS = r'''async () => {
     const sent = [];
     c.connection.write = (data) => { sent.push(String(data).trim()); };
     c.connection.connected = true;
-    kiwi.listeners('irc.registered').filter((fn) => String(fn).includes('e&&e.username;return n&&11===n.length')).forEach((fn) => fn({ nick: 'Moi' }, net));
+    kiwi.listeners('irc.registered').filter((fn) => String(fn).includes('.id]=""')).forEach((fn) => fn({ nick: 'Moi' }, net));
     res.groupe = kiwi.state.pluginASL.safeSpace.groupe();
     await wait(800); // the rules chunk
     const feed = (line) => c.connection.addReadBuffer(line);

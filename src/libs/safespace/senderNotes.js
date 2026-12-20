@@ -104,9 +104,10 @@ function loadNote() {
     return loadingNote;
 }
 
-export function install(active) {
+// ours(net): whether net is the Safe place's network.
+export function install(active, ours) {
     kiwi.on('irc.raw', (command, event, net) => {
-        if ((command !== '531' && command !== '477') || !net || !active()) return;
+        if ((command !== '531' && command !== '477') || !net || !active() || !ours(net)) return;
         let refusal = refusalOf(command, event.params, (name) => net.isChannelName(name));
         if (!refusal) return;
 

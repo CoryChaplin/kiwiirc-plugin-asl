@@ -85,8 +85,8 @@ export function load() {
 }
 
 /**
- * o: { active() → whether her filters apply now, settings() → what the engine judges with,
- *      lists, exempt }
+ * o: { active() → whether her filters apply now, ours(net) → whether net is the Safe place's
+ *      network, settings() → what the engine judges with, lists, exempt }
  */
 export function install(o) {
     opts = o;
@@ -99,7 +99,7 @@ export function install(o) {
             else tokens.delete(key);
             return;
         }
-        if (!opts.active() || !mayOpen(command, event, net)) return;
+        if (!opts.active() || !opts.ours(net) || !mayOpen(command, event, net)) return;
         if (engine) {
             if (engine.line(command, event, net)) event.handled = true;
             return;
@@ -107,6 +107,15 @@ export function install(o) {
         event.handled = true;
         queue.push({ command: command, event: event, net: net, line: event.raw, at: Date.now() });
         load();
+    });
+}
+
+// The network turned out not to be ours: what waits for the rules goes back as it came.
+export function releaseNet(net) {
+    queue = queue.filter((q) => {
+        if (q.net !== net) return true;
+        release(q.net, { nick: q.event.nick, line: q.line });
+        return false;
     });
 }
 

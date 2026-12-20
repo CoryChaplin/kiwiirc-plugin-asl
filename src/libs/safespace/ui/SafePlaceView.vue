@@ -323,7 +323,7 @@ export default {
             return { off: !this.s.accept };
         },
         preset() {
-            return !!shared.api.caps().preset && !shared.api.anyChosen();
+            return !!(shared.api.caps() || {}).preset && !shared.api.anyChosen();
         },
         woman() {
             return shared.api.woman();

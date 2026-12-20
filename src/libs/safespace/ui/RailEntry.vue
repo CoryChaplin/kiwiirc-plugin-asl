@@ -44,7 +44,7 @@ export default {
         },
         // « nouveau » for the regulars, until they first open the view.
         isNew() {
-            return !!shared.api.caps().announce && !flag('vue_ouverte');
+            return !!(shared.api.caps() || {}).announce && !flag('vue_ouverte');
         },
         subtitle() {
             let state = railState(this.settings, counts());

@@ -50,7 +50,7 @@ export function snapshot() {
         sexuel: api.get('sexuel'),
         hide: api.get('hide'),
         minor: minor,
-        inAdult: kiwi.state.pluginASL.universe() === 'sexe',
+        inAdult: kiwi.state.pluginASL.universe(api.net()) === 'sexe',
     };
 }
 

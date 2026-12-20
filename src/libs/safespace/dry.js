@@ -58,8 +58,8 @@ function alwaysPasses(net, event, exempt) {
 }
 
 /**
- * ctx: { active() → whether the dry run applies to her now, minor() → whether she is a minor,
- *        lists, exempt }
+ * ctx: { active() → whether the dry run applies to her now, ours(net) → whether net is the Safe
+ *        place's network, net() → that network, minor() → whether she is a minor, lists, exempt }
  */
 export function start(ctx) {
     registeredAt = Date.now();
@@ -73,11 +73,11 @@ export function start(ctx) {
     // By default the crude filter follows her channels: on with no adult channel open, off as
     // soon as one is. A minor has it always on.
     function crudeOn() {
-        return ctx.minor() || kiwi.state.pluginASL.universe() !== 'sexe';
+        return ctx.minor() || kiwi.state.pluginASL.universe(ctx.net()) !== 'sexe';
     }
 
     kiwi.on('irc.message', (event, net) => {
-        if (!rules || !ctx.active()) return;
+        if (!rules || !ctx.active() || !ctx.ours(net)) return;
         if (event.type !== 'privmsg' && event.type !== 'action') return;
         let client = net.ircClient;
         if (event.from_server || !event.nick || !event.target) return;

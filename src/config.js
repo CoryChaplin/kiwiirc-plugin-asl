@@ -172,6 +172,8 @@ const defaultConfig = {
     // ?safespace=habituee show a half to the team (measured apart).
     safeSpace: {
         mode: 'off',
+        // The one network it lives on, as the server declares it (NETWORK in its 005).
+        network: 'EuropNet',
         launchedAt: '',
         trial: { id: 'safe_space_1', split: 0.5 },
         lists: { sexuel: [] },

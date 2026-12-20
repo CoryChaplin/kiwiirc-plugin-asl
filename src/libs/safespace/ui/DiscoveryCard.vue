@@ -31,12 +31,13 @@ export default {
     },
     computed: {
         card() {
-            return !!shared.api.caps().card;
+            return !!(shared.api.caps() || {}).card;
         },
         // This conversation may carry it: for the card, the conversation was opened by the other.
         candidate() {
             let buffer = this.buffer;
             if (!buffer || !buffer.isQuery() || shared.discovery.buffer || flag('decouverte')) return false;
+            if (!shared.api.ours(this.network)) return false;
             if (!this.card) return true;
             let first = buffer.getMessages().find((m) => PM.indexOf(m.type) !== -1);
             return !!first && String(first.nick).toLowerCase() === buffer.name.toLowerCase();

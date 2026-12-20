@@ -33,6 +33,7 @@ function plusC() {
 }
 
 function check(net, nick) {
+    if (!shared.api.ours(net)) return;
     let buffer = kiwi.state.getBufferByName(net.id, nick);
     if (!buffer || !buffer.isQuery()) return;
     let key = net.id + '|' + nick.toLowerCase();

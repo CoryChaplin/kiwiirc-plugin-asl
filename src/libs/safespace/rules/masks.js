@@ -77,7 +77,8 @@ const allowedStore = {
 };
 
 /**
- * filters() → { mots, sexuel } from the gate; o: { active(), settings() → { liens, motsAction } };
+ * filters() → { mots, sexuel } from the gate; o: { active(), ours(net), settings() → { liens,
+ * motsAction } };
  * k: { emit(name), removeMessage(buffer, message) }, handed over by the main bundle: imported
  * from here, its modules could no longer be merged there, and it would grow.
  * The note's component comes in the UI chunk, loaded the first time a link is shown.
@@ -96,6 +97,8 @@ export function installMasks(filters, o, k) {
     function judge(message, buffer) {
         if (judged.has(message)) return judged.get(message);
         let net = buffer.getNetwork();
+        // Not remembered: a message drawn before the network was decided is judged again later.
+        if (!o.ours(net)) return null;
         let mask = null;
         if (PM.indexOf(message.type) !== -1 && buffer.isQuery() && net && !same(message.nick, net.nick)) {
             let all = buffer.getMessages();
