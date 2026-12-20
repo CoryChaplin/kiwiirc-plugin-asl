@@ -5,7 +5,7 @@
             <div class="inv-eyebrow">
                 <i class="fa fa-shield" aria-hidden="true"/>{{ t(card ? 'ss_v_card_eyebrow' : 'ss_v_ann_eyebrow') }}
             </div>
-            <b>{{ t(card ? 'ss_v_card_title' : 'ss_v_ann_title') }}</b> {{ t('ss_v_card_text') }}
+            <b>{{ t(card ? 'ss_v_card_title' : 'ss_v_ann_title') }}</b> {{ t(card ? 'ss_v_card_text' : 'ss_v_ann_text') }}
         </div>
         <div class="inv-actions">
             <button type="button" class="btn-text" @click="ok">{{ t('ss_v_ok') }}</button>
