@@ -8,7 +8,7 @@
  *
  *   operator                         passes
  *   genre, age, univers              filters on the person (its profile)
- *   mots, sexuel                     filters on the text of the opening message
+ *   mots, sexuel, liens              filters on the text of the opening message
  *   mineur                           a minor's rule: an adult, or someone without an age, may not
  *                                    open; the minor may open, and the adult then answers
  *
@@ -22,6 +22,7 @@
  *   univers       keep out people in an adult channel; universEnreg: unless registered
  *   mots          { test(text) } her own masked words, or null
  *   sexuel        { test(text) } the crude list, or null when the filter is off right now
+ *   liens         { test(text) } a link, a photo or a channel not shared, or null when off
  *   minor         she is a minor: her fixed rules apply on top
  *
  * `sender`: { gender: 'femmes' | 'hommes' | 'autres', age: number | null,
@@ -62,6 +63,7 @@ export function textVerdict(filters, text) {
     if (text === null || text === undefined) return null;
     if (filters.mots && filters.mots.test(text)) return 'mots';
     if (filters.sexuel && filters.sexuel.test(text)) return 'sexuel';
+    if (filters.liens && filters.liens.test(text)) return 'liens';
     return null;
 }
 

@@ -131,7 +131,7 @@
     "ss_v_none_f": "None",
     "ss_v_g_recv": "What I receive",
     "ss_v_liens": "Links and photos after a few messages",
-    "ss_v_liens_hint": "Shown once each of you has written 3 messages",
+    "ss_v_liens_hint": "Kept out in a first message, shown once each of you has written 3 messages",
     "ss_v_always": "Always on",
     "ss_v_mots": "Masked words",
     "ss_v_none_m": "None",

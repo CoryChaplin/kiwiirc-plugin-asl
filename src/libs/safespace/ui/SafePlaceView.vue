@@ -225,7 +225,10 @@
                         <div class="sg-head">{{ t('ss_v_g_recv') }}</div>
                         <div class="sg-body">
                             <div class="opt-row">
-                                <span class="opt-label">{{ t('ss_v_liens') }}
+                                <span class="opt-label">{{ t('ss_v_liens') }}<span
+                                    v-if="count('liens')"
+                                    class="ss-n"
+                                >{{ count('liens') }}</span>
                                     <span class="opt-hint">{{ t(s.minor ? 'ss_v_always' : 'ss_v_liens_hint') }}</span>
                                 </span>
                                 <span class="opt-ctrl">
@@ -359,6 +362,7 @@ export default {
                 univers: s.univers,
                 mots: s.mots.length > 0,
                 sexuel: crudeActive(s),
+                liens: !!s.minor || !!s.liens,
             };
             let all = counts();
             let out = {};

@@ -78,6 +78,12 @@ export function load() {
                 forget: (filtre) => measure.forgetVerdicts('pv_ecarte', filtre),
                 dropBuffer: dropOnBouncer,
                 timeoutMs: TIMEOUT_MS,
+                urlRegex: kiwi.require('helpers/TextFormatting').urlRegex,
+                // A channel named in an opening counts as a link unless she has it open with him.
+                sharesChannel: (net, nick, channel) => {
+                    let buffer = kiwi.state.getBufferByName(net.id, channel);
+                    return !!(buffer && buffer.isChannel() && buffer.joined && buffer.hasNick(nick));
+                },
             });
             reader = mod.createHistory(engine.history);
             mod.installMasks(engine.filters, opts, { emit: measure.emit, removeMessage: removeMessage });

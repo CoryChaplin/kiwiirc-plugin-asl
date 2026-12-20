@@ -37,4 +37,10 @@ check('analytics values carry no word', () => {
     assert.equal(S.valueOf('age', [18, 40]), '18-40');
     assert.equal(S.valueOf('sexuel', 'toujours'), 'toujours');
 });
+check('links filter counts when on, always for a minor (PRD 032-02)', () => {
+    assert.equal(S.COUNTED.includes('liens'), true);
+    assert.deepEqual(S.railState(s({ liens: true }), { liens: 3 }), { kind: 'count', n: 3 });
+    assert.deepEqual(S.railState(s({ liens: false, salons: true }), { liens: 3 }), { kind: 'active', n: 0 }, 'off: not counted');
+    assert.equal(S.keptOut(s({ minor: true }), { liens: 2 }), 2);
+});
 console.log('OK — ' + n + ' checks');

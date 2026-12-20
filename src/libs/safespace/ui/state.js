@@ -6,7 +6,7 @@
  */
 
 // The browser filters, each with its counter of the day.
-export const COUNTED = ['genre', 'age', 'univers', 'mots', 'sexuel', 'mineur'];
+export const COUNTED = ['genre', 'age', 'univers', 'mots', 'sexuel', 'liens', 'mineur'];
 
 // By default the crude filter follows her channels: paused while an adult one is open.
 export function crudeActive(s) {
@@ -25,6 +25,7 @@ export function filtersOn(s) {
         univers: !s.minor && !!s.univers,
         mots: (s.mots || []).length > 0,
         sexuel: crudeActive(s),
+        liens: !!s.minor || !!s.liens,
         mineur: !!s.minor,
     };
 }

@@ -131,7 +131,7 @@
     "ss_v_none_f": "Aucune",
     "ss_v_g_recv": "Ce que je reçois",
     "ss_v_liens": "Liens et photos après quelques messages",
-    "ss_v_liens_hint": "Affichés quand chacun a écrit 3 messages",
+    "ss_v_liens_hint": "Écartés en premier message, visibles quand chacun a écrit 3 messages",
     "ss_v_always": "Toujours actif",
     "ss_v_mots": "Mots masqués",
     "ss_v_none_m": "Aucun",

@@ -34,11 +34,15 @@
  *        minor }, crudeList, exempt, kiwi, profile(net, nick, needs) → Promise,
  *        aslOf(realname) → { a, s } | null, isExemptHost(host), release(net, { nick, line }),
  *        pvEcarte(filtre, nick), forget(filtre | null), dropBuffer(net, nick), timeoutMs,
- *        counters (tests) }
+ *        urlRegex, sharesChannel(net, nick, channel) → boolean, counters (tests) }
+ *
+ * The links filter (PRD 032-02) judges the opening text for a given sender, since a channel only
+ * counts when she does not share it with him: filters(net, nick) brings it, filters() does not.
  */
 
 import { compileCrude } from './crude.js';
 import { verdict, textVerdict, needsProfile, personFilters, genreOf, ageOf, universeOfChannels } from './verdict.js';
+import { opensWithLink } from './links.js';
 import { createCounters } from './counters.js';
 
 const IDENT_LENGTH = 11;
@@ -78,7 +82,8 @@ export function createGate(ctx) {
     let held = new Map(); // key → { lines, timer }
     let crudeWasOn = null;
 
-    function filters() {
+    // With net and nick, the links filter for that sender; without, the text filters the masks use.
+    function filters(net, nick) {
         let s = ctx.settings();
         let words = Array.isArray(s.mots) ? s.mots : [];
         let source = words.join('\n');
@@ -95,6 +100,9 @@ export function createGate(ctx) {
             universEnreg: s.universEnreg,
             mots: masked.matcher,
             sexuel: crudeOn ? crude : null,
+            liens: (s.liens || s.minor) && net ? {
+                test: (text) => opensWithLink(text, ctx.urlRegex, (channel) => ctx.sharesChannel(net, nick, channel)),
+            } : null,
             minor: !!s.minor,
         };
     }
@@ -190,14 +198,14 @@ export function createGate(ctx) {
     }
 
     // No profile: a live opening passes; a kept one is judged on its text.
-    function unread(entry) {
+    function unread(net, entry) {
         let first = entry.lines[0];
-        return first.history ? verdict(filters(), null, first.text) : 'passe';
+        return first.history ? verdict(filters(net, first.nick), null, first.text) : 'passe';
     }
 
     // waiter(result): told the verdict of a held sender ('passe' | 'ecarte:<filtre>').
     function judge(net, info, waiter) {
-        let f = filters();
+        let f = filters(net, info.nick);
         let known = knownFilter(net, info, info.account);
         if (known) {
             remember(net, info, info.account, known);
@@ -219,12 +227,12 @@ export function createGate(ctx) {
 
         entry = { lines: [info], timer: null, waiters: waiter ? [waiter] : [] };
         held.set(info.key, entry);
-        entry.timer = setTimeout(() => settle(net, info.key, unread(entry)), ctx.timeoutMs);
+        entry.timer = setTimeout(() => settle(net, info.key, unread(net, entry)), ctx.timeoutMs);
         ctx.profile(net, info.nick, { channels: personFilters(f).univers, isHot: isHot })
             .then((profile) => {
                 if (held.get(info.key) !== entry) return;
                 if (!profile) {
-                    settle(net, info.key, unread(entry));
+                    settle(net, info.key, unread(net, entry));
                     return;
                 }
                 // Kept out under another nick and ident, same account: no new count.
@@ -238,8 +246,8 @@ export function createGate(ctx) {
                     return;
                 }
                 // Judged with her settings as they are now, on the opening message.
-                settle(net, info.key, verdict(filters(), senderOf(profile), entry.lines[0].text), profile.account);
-            }, () => settle(net, info.key, unread(entry)));
+                settle(net, info.key, verdict(filters(net, info.nick), senderOf(profile), entry.lines[0].text), profile.account);
+            }, () => settle(net, info.key, unread(net, entry)));
         return 'hold';
     }
 
@@ -279,7 +287,7 @@ export function createGate(ctx) {
         },
         counts: () => counters.counts(),
         // The text filters as they are now, for the masks inside an open conversation.
-        filters: filters,
+        filters: () => filters(),
         // She changed a setting: every sender kept out is judged again.
         reset: () => forget(null),
     };

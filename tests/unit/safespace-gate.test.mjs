@@ -133,6 +133,8 @@ function harness(settingsOver, profileOf, drops) {
         forget: (filtre) => out.forgot.push(filtre),
         dropBuffer: drops ? (net, nick) => out.dropped.push(nick) : undefined,
         timeoutMs: 60,
+        urlRegex: /^(?:https?:\/\/|www\.)\S+$/i,
+        sharesChannel: (net, nick, channel) => channel.toLowerCase() === '#accueil',
         counters: createCounters({ read: () => saved, write: (v) => { saved = v; } }),
     });
     const net = { id: 1, ignored_list: ['Bloque'], isNickExemptFromPmBlocks: (n) => (n === 'OpSalon' ? true : null) };
@@ -317,6 +319,61 @@ await check('history: a sender held live and found in the history gets one verdi
     p.gate.line('PRIVMSG', p.ev('Oper', 'salut'), p.net);
     assert.equal(await p.gate.history(p.net, 'Oper', [hist('Oper', 'salut')], 50), 'passe');
     assert.equal(p.out.released.length, 1, 'only the live line is put back');
+});
+
+// ---- PRD 032-02: an opening with a link, a photo or a channel not shared ----
+const { channelsIn, opensWithLink } = await import(SRC + '/rules/links.js');
+await check('links: channels named as Kiwi would link them', () => {
+    assert.deepEqual(channelsIn('viens sur #autre, ou @#lyon.'), ['#autre', '#lyon']);
+    assert.deepEqual(channelsIn('#'), []);
+    assert.deepEqual(channelsIn('salut'), []);
+    const url = /^(?:https?:\/\/|www\.)\S+$/i;
+    const shares = (c) => c === '#accueil';
+    assert.equal(opensWithLink('regarde https://x.example/a.jpg', url, shares), true);
+    assert.equal(opensWithLink('je t\'ai vue sur #accueil', url, shares), false, 'shared channel');
+    assert.equal(opensWithLink('viens sur #autre', url, shares), true, 'channel not shared');
+    assert.equal(opensWithLink('salut ça va', url, shares), false);
+});
+await check('links: verdict order, after mots and sexuel', () => {
+    const liens = { test: (t) => /https?:/.test(t) };
+    assert.equal(verdict(f({ liens }), s(), 'https://x'), 'ecarte:liens');
+    assert.equal(verdict(f({ liens, sexuel: crude }), s(), 'bite https://x'), 'ecarte:sexuel', 'crude counts first');
+    assert.equal(verdict(f({ liens }), s({ operator: true }), 'https://x'), 'passe', 'operator');
+    assert.equal(verdict(f({ liens: null }), s(), 'https://x'), 'passe', 'filter off');
+});
+await check('gate: an opening with a link is held, checked, dropped and counted', async() => {
+    const h = harness({ liens: true }, () => ({ realname: '30 H', operator: false, channels: null }));
+    assert.equal(h.gate.line('PRIVMSG', h.ev('Kevin', 'https://gateway.example/files/x.jpg'), h.net), true);
+    await tick();
+    assert.deepEqual(h.out.ecarte, ['liens:Kevin']);
+    assert.deepEqual(h.gate.counts(), { liens: 1 });
+    assert.equal(h.out.released.length, 0);
+});
+await check('gate: a shared channel passes, another channel is dropped', async() => {
+    const h = harness({ liens: true }, () => ({ realname: '30 H', operator: false, channels: null }));
+    assert.equal(h.gate.line('PRIVMSG', h.ev('Kevin', 'je t\'ai vue sur #accueil'), h.net), false);
+    assert.equal(h.gate.line('PRIVMSG', h.ev('Spammer', 'viens sur #promo'), h.net), true);
+    await tick();
+    assert.deepEqual(h.out.ecarte, ['liens:Spammer']);
+});
+await check('gate: links filter off passes; a minor has it whatever her setting', async() => {
+    const off = harness({ liens: false });
+    assert.equal(off.gate.line('PRIVMSG', off.ev('Kevin', 'https://x.example'), off.net), false);
+    const minor = harness({ liens: false, minor: true, sexuelOn: true }, () => ({ realname: '16 H', operator: false, channels: null }));
+    minor.gate.line('PRIVMSG', minor.ev('Kevin', 'https://x.example'), minor.net);
+    await tick();
+    assert.deepEqual(minor.out.ecarte, ['liens:Kevin']);
+});
+await check('gate: an operator opening with a link passes', async() => {
+    const h = harness({ liens: true }, () => ({ realname: '30 H', operator: true, channels: null }));
+    h.gate.line('PRIVMSG', h.ev('Oper', 'https://x.example'), h.net);
+    await tick();
+    assert.deepEqual(h.out.ecarte, []);
+    assert.equal(h.out.released.length, 1);
+});
+await check('gate: the masks still get the text filters without a links filter', () => {
+    const h = harness({ liens: true });
+    assert.equal(h.gate.filters().liens, null);
 });
 
 console.log('OK — ' + n + ' checks');
