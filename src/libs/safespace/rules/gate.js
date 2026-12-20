@@ -9,6 +9,8 @@
  *
  *   line(command, event, net) → true when the line is held or dropped (mark it handled)
  *   queued(command, event, net, raw, at)  a line held by the listener before the chunk came
+ *   history(net, name, lines, limit) → Promise<'passe' | 'ecarte:<filtre>'>  a conversation a
+ *       bouncer kept while she was away (safespace/catchup.js)
  *
  * - A sender already kept out this session (by nick, by account when registered, or by ident
  *   when it is an irception ident: a /nick does not get it through) is dropped. The account comes
@@ -18,6 +20,11 @@
  * - Otherwise one profile is asked (safespace/profile.js). Unanswered within the timeout: pass;
  *   that is a failure to read, not an empty profile.
  *
+ * A conversation kept by a bouncer (PRD 032-01 REQ-029) is judged as an opening when its history
+ * reaches its start and holds nothing from her: on the stranger's first line, the profile asked
+ * now. He is often gone by then: an unread profile judges the text alone, which never needed it.
+ * A sender kept out, live or so, has his conversation deleted on the bouncer (ctx.dropBuffer).
+ *
  * The verdict is rules/verdict.js. A passed sender is not remembered: its conversation is open,
  * the gate no longer sees it. When the crude filter turns on or off (she opens her first adult
  * channel, leaves her last one) or she changes a setting, the senders kept out are judged again
@@ -26,7 +33,8 @@
  * ctx: { settings() → { genres, age, univers, universEnreg, mots: [], motsAction, sexuelOn,
  *        minor }, crudeList, exempt, kiwi, profile(net, nick, needs) → Promise,
  *        aslOf(realname) → { a, s } | null, isExemptHost(host), release(net, { nick, line }),
- *        pvEcarte(filtre, nick), forget(filtre | null), timeoutMs, counters (tests) }
+ *        pvEcarte(filtre, nick), forget(filtre | null), dropBuffer(net, nick), timeoutMs,
+ *        counters (tests) }
  */
 
 import { compileCrude } from './crude.js';
@@ -130,6 +138,7 @@ export function createGate(ctx) {
     }
 
     function dropped(net, info, filtre) {
+        if (ctx.dropBuffer) ctx.dropBuffer(net, info.nick);
         ctx.pvEcarte(filtre, info.nick);
         counters.count(filtre, info.nick);
         if (filtre === 'mots' && ctx.settings().motsAction === 'bloquer') {
@@ -170,26 +179,37 @@ export function createGate(ctx) {
         held.delete(key);
         clearTimeout(entry.timer);
         if (result === 'passe') {
-            entry.lines.forEach((info) => ctx.release(net, info));
-            return;
+            entry.lines.forEach((info) => !info.history && ctx.release(net, info));
+        } else {
+            let filtre = result.slice('ecarte:'.length);
+            let first = entry.lines[0];
+            remember(net, first, account || first.account, filtre);
+            dropped(net, first, filtre);
         }
-        let filtre = result.slice('ecarte:'.length);
-        let first = entry.lines[0];
-        remember(net, first, account || first.account, filtre);
-        dropped(net, first, filtre);
+        entry.waiters.forEach((w) => w(result));
     }
 
-    function judge(net, info) {
+    // No profile: a live opening passes; a kept one is judged on its text.
+    function unread(entry) {
+        let first = entry.lines[0];
+        return first.history ? verdict(filters(), null, first.text) : 'passe';
+    }
+
+    // waiter(result): told the verdict of a held sender ('passe' | 'ecarte:<filtre>').
+    function judge(net, info, waiter) {
         let f = filters();
         let known = knownFilter(net, info, info.account);
         if (known) {
             remember(net, info, info.account, known);
+            if (ctx.dropBuffer) ctx.dropBuffer(net, info.nick);
+            if (waiter) waiter('ecarte:' + known);
             return 'drop';
         }
         let entry = held.get(info.key);
         if (entry) {
             if (info.typing) return 'drop';
-            entry.lines.push(info);
+            if (waiter) entry.waiters.push(waiter);
+            if (!info.history) entry.lines.push(info);
             return 'hold';
         }
         if (info.typing) return 'pass';
@@ -197,14 +217,14 @@ export function createGate(ctx) {
         let needs = needsProfile(f);
         if (!needs && !textVerdict(f, info.text)) return 'pass';
 
-        entry = { lines: [info], timer: null };
+        entry = { lines: [info], timer: null, waiters: waiter ? [waiter] : [] };
         held.set(info.key, entry);
-        entry.timer = setTimeout(() => settle(net, info.key, 'passe'), ctx.timeoutMs);
+        entry.timer = setTimeout(() => settle(net, info.key, unread(entry)), ctx.timeoutMs);
         ctx.profile(net, info.nick, { channels: personFilters(f).univers, isHot: isHot })
             .then((profile) => {
                 if (held.get(info.key) !== entry) return;
                 if (!profile) {
-                    settle(net, info.key, 'passe');
+                    settle(net, info.key, unread(entry));
                     return;
                 }
                 // Kept out under another nick and ident, same account: no new count.
@@ -213,12 +233,22 @@ export function createGate(ctx) {
                     held.delete(info.key);
                     clearTimeout(entry.timer);
                     remember(net, info, profile.account, known);
+                    if (ctx.dropBuffer) ctx.dropBuffer(net, info.nick);
+                    entry.waiters.forEach((w) => w('ecarte:' + known));
                     return;
                 }
                 // Judged with her settings as they are now, on the opening message.
                 settle(net, info.key, verdict(filters(), senderOf(profile), entry.lines[0].text), profile.account);
-            }, () => settle(net, info.key, 'passe'));
+            }, () => settle(net, info.key, unread(entry)));
         return 'hold';
+    }
+
+    // The stranger's first line that says something: a CTCP other than ACTION does not.
+    function openingLine(lines) {
+        return lines.find((l) => {
+            let text = String((l.params || [])[1] || '');
+            return l.command === 'PRIVMSG' && (text.charAt(0) !== '\x01' || text.indexOf('\x01ACTION ') === 0);
+        }) || lines[0];
     }
 
     return {
@@ -229,6 +259,23 @@ export function createGate(ctx) {
         queued(command, event, net, raw, at) {
             let info = infoOf(command, event, net, raw, at);
             if (!info || judge(net, info) === 'pass') ctx.release(net, { nick: event.nick, line: raw });
+        },
+        /**
+         * lines: the conversation's history as the bouncer sent it, oldest first (parsed lines:
+         * command, nick, ident, hostname, params, tags, raw), or null when it could not be read.
+         * Judged only when it goes back to the start (fewer than `limit` lines) and every line is
+         * the stranger's: one from anyone else is hers, under a nick she had then.
+         */
+        history(net, name, lines, limit) {
+            if (!lines || !lines.length || lines.length >= limit) return Promise.resolve('passe');
+            if (lines.some((l) => !same(l.nick, name))) return Promise.resolve('passe');
+            let first = openingLine(lines);
+            let info = infoOf(first.command, first, net, first.raw || '', Date.now());
+            if (!info) return Promise.resolve('passe');
+            info.history = true;
+            return new Promise((resolve) => {
+                if (judge(net, info, resolve) === 'pass') resolve('passe');
+            });
         },
         counts: () => counters.counts(),
         // The text filters as they are now, for the masks inside an open conversation.

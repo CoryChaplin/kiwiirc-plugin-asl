@@ -12,6 +12,7 @@
  *   rules/         the rules, a chunk loaded on demand: the gate's engine, the masks inside an
  *                  open conversation
  *   gate.js        the gate's listener, before Kiwi: PMs that open a conversation
+ *   catchup.js     behind a bouncer: the conversations it kept meanwhile, through the gate
  *   settings.js    her settings: what she chose, else the preset of her group
  *   serverModes.js the settings the server enforces (+c, +R, +I), set at each connection
  *   network.js     the one network it lives on (safeSpace.network), told by the server's name
@@ -31,6 +32,7 @@ import * as settings from './settings.js';
 import * as serverModes from './serverModes.js';
 import * as senderNotes from './senderNotes.js';
 import * as gate from './gate.js';
+import * as catchup from './catchup.js';
 import * as network from './network.js';
 
 // The dry run draws under a bet of its own, so the real draw starts from scratch.
@@ -153,6 +155,16 @@ export function installSafeSpace() {
         },
     });
 
+    // Behind a bouncer, the conversations kept while she was away: judged with the account's
+    // settings, once read.
+    catchup.install({
+        active: () => !!(current.caps && current.caps.browserFilters),
+        ours: ours,
+        ready: (net) => !network.isBouncer(net) || accountRead[net.id] !== false,
+        judge: gate.history,
+        line: gate.historyLine,
+    });
+
     // A setting changed here: the senders kept out are judged again; the server mode of that
     // setting follows, and that one only.
     settings.onChange((key) => {
@@ -177,6 +189,7 @@ export function installSafeSpace() {
         });
         awaitingAccount.clear();
         if (lastNet && network.isBouncer(lastNet)) syncModes(lastNet);
+        catchup.settingsReady();
     });
     kiwi.on('kiwibnc.clientconfig.changed', () => {
         gate.reset();

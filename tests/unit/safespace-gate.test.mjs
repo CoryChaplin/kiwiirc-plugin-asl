@@ -107,8 +107,8 @@ await check('time tag kept or added', () => {
 });
 
 // ---- the gate's engine, with a fake Kiwi ----
-function harness(settingsOver, profileOf) {
-    const out = { released: [], ecarte: [], forgot: [], blocked: [] };
+function harness(settingsOver, profileOf, drops) {
+    const out = { released: [], ecarte: [], forgot: [], blocked: [], dropped: [] };
     let settings = Object.assign({ genres: ALL, age: null, univers: false, universEnreg: false, mots: [], motsAction: 'masquer', sexuelOn: true, minor: false }, settingsOver);
     const kiwi = {
         state: {
@@ -131,6 +131,7 @@ function harness(settingsOver, profileOf) {
         release: (net, info) => out.released.push(info.line),
         pvEcarte: (filtre, nick) => out.ecarte.push(filtre + ':' + nick),
         forget: (filtre) => out.forgot.push(filtre),
+        dropBuffer: drops ? (net, nick) => out.dropped.push(nick) : undefined,
         timeoutMs: 60,
         counters: createCounters({ read: () => saved, write: (v) => { saved = v; } }),
     });
@@ -139,6 +140,9 @@ function harness(settingsOver, profileOf) {
     return { gate, net, ev, out, set: (o) => Object.assign(settings, o) };
 }
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+function harnessDrop(settingsOver, profileOf) {
+    return harness(settingsOver, profileOf, true);
+}
 
 await check('gate: a clean opening passes without any request', async() => {
     const h = harness();
@@ -263,6 +267,56 @@ await check('gate: minor — an adult opener is kept out', async() => {
     h.gate.line('PRIVMSG', h.ev('Ado2', 'bite'), h.net);
     await tick();
     assert.ok(h.out.ecarte.includes('sexuel:Ado2'), 'crude filter on for a minor, even in an adult channel');
+});
+
+// ---- a conversation a bouncer kept while she was away (PRD 032-01 REQ-029) ----
+function hist(nick, text, extra) {
+    return Object.assign({ command: 'PRIVMSG', nick, ident: '~zid' + nick.slice(0, 7).padEnd(7, 'x'), hostname: 'h.example', params: ['Moi', text], tags: { time: 'T' }, raw: '@time=T :' + nick + ' PRIVMSG Moi :' + text }, extra);
+}
+await check('history: a crude opening with nothing from her is kept out, counted, deleted on the bouncer', async() => {
+    const h2 = harnessDrop({}, () => ({ realname: '30 H', operator: false, channels: null }));
+    const r = await h2.gate.history(h2.net, 'Kevin', [hist('Kevin', 'tu suces ?'), hist('Kevin', 'alors')], 50);
+    assert.equal(r, 'ecarte:sexuel');
+    assert.deepEqual(h2.out.ecarte, ['sexuel:Kevin']);
+    assert.deepEqual(h2.out.dropped, ['Kevin']);
+    assert.equal(h2.out.released.length, 0, 'history lines are never put back');
+    assert.equal(h2.gate.line('PRIVMSG', h2.ev('Kevin', 'coucou'), h2.net), true, 'kept out live afterwards');
+    assert.deepEqual(h2.out.dropped, ['Kevin', 'Kevin'], 'each new line deletes it again');
+});
+await check('history: a line from her, or a history that does not reach the start: not judged', async() => {
+    const h = harnessDrop({}, () => ({ realname: '30 H', operator: false, channels: null }));
+    assert.equal(await h.gate.history(h.net, 'Kevin', [hist('Kevin', 'bite'), hist('Moi', 'non')], 50), 'passe');
+    assert.equal(await h.gate.history(h.net, 'Kevin', [hist('Kevin', 'bite'), hist('AncienPseudo', 'non')], 50), 'passe', 'her old nick');
+    assert.equal(await h.gate.history(h.net, 'Kevin', Array.from({ length: 50 }, () => hist('Kevin', 'bite')), 50), 'passe');
+    assert.equal(await h.gate.history(h.net, 'Kevin', null, 50), 'passe', 'unreadable');
+    assert.equal(await h.gate.history(h.net, 'kevin', [hist('Kevin', 'salut')], 50), 'passe', 'clean, case-insensitive name');
+    assert.equal(h.out.asked, undefined, 'no profile asked when nothing needs it');
+    assert.deepEqual(h.out.dropped, []);
+});
+await check('history: judged on the first line that says something; a gone sender is judged on the text', async() => {
+    const h = harnessDrop({}, () => null);
+    const ctcp = hist('Kevin', '\x01VERSION\x01');
+    assert.equal(await h.gate.history(h.net, 'Kevin', [ctcp, hist('Kevin', 'bite')], 50), 'ecarte:sexuel', 'no profile: text alone');
+    const g = harnessDrop({ genres: { femmes: true, hommes: false, autres: true } }, () => null);
+    assert.equal(await g.gate.history(g.net, 'Paul', [hist('Paul', 'salut')], 50), 'passe', 'a filter on the person passes without a profile');
+    // live, an unread profile still passes (lot 5 rule unchanged)
+    const l = harnessDrop({ genres: { femmes: true, hommes: false, autres: true } }, () => null);
+    l.gate.line('PRIVMSG', l.ev('Lent', 'bite'), l.net);
+    await tick(5);
+    assert.equal(l.out.released.length, 1);
+});
+await check('history: a sender held live and found in the history gets one verdict', async() => {
+    const h = harnessDrop({ genres: { femmes: true, hommes: false, autres: true } }, () => ({ realname: '30 H', operator: false, channels: null }));
+    assert.equal(h.gate.line('PRIVMSG', h.ev('Kevin', 'salut'), h.net), true);
+    const r = await h.gate.history(h.net, 'Kevin', [hist('Kevin', 'salut')], 50);
+    assert.equal(r, 'ecarte:genre');
+    assert.equal(h.out.asked, 1, 'one profile');
+    assert.deepEqual(h.out.ecarte, ['genre:Kevin'], 'counted once');
+    const p = harnessDrop({}, () => ({ realname: '', operator: true, channels: null }));
+    p.set({ genres: { femmes: true, hommes: false, autres: true } });
+    p.gate.line('PRIVMSG', p.ev('Oper', 'salut'), p.net);
+    assert.equal(await p.gate.history(p.net, 'Oper', [hist('Oper', 'salut')], 50), 'passe');
+    assert.equal(p.out.released.length, 1, 'only the live line is put back');
 });
 
 console.log('OK — ' + n + ' checks');

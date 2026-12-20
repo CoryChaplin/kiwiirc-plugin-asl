@@ -9,6 +9,7 @@ export { hasLink } from './links.js';
 export { inOpening, OPENING_MESSAGES } from './opening.js';
 export { verdict } from './verdict.js';
 export { createGate } from './gate.js';
+export { createHistory } from './history.js';
 export { createCounters } from './counters.js';
 export { whoisProfile } from './whois.js';
 export { installMasks, maskOf, isPhoto } from './masks.js';

@@ -18,9 +18,11 @@ import * as measure from './measure.js';
 import * as utils from '../utils.js';
 import { senderProfile, useWhois, TIMEOUT_MS } from './profile.js';
 import { removeMessage } from './senderNotes.js';
+import { dropOnBouncer } from './catchup.js';
 
 let opts = null;
 let engine = null;
+let reader = null; // the history of a bouncer's conversations (rules/history.js)
 let loading = null;
 let queue = [];
 let tokens = new Map(); // net.id|nick → lines put back and not seen again yet
@@ -71,8 +73,10 @@ export function load() {
                 release: release,
                 pvEcarte: (filtre, nick) => measure.emitOncePerSender('pv_ecarte', { filtre: filtre }, nick),
                 forget: (filtre) => measure.forgetVerdicts('pv_ecarte', filtre),
+                dropBuffer: dropOnBouncer,
                 timeoutMs: TIMEOUT_MS,
             });
+            reader = mod.createHistory(engine.history);
             mod.installMasks(engine.filters, opts, { emit: measure.emit, removeMessage: removeMessage });
             flush((q) => engine.queued(q.command, q.event, q.net, q.line, q.at));
         })
@@ -117,6 +121,16 @@ export function releaseNet(net) {
         release(q.net, { nick: q.event.nick, line: q.line });
         return false;
     });
+}
+
+// A conversation a bouncer kept while she was away (catchup.js): its history asked, then judged.
+export function history(net, name) {
+    return load().then(() => (reader ? reader.judge(net, name) : 'passe'));
+}
+
+// A line of a history asked for that: kept from Kiwi.
+export function historyLine(net, command, event) {
+    return !!reader && reader.line(net, command, event);
 }
 
 export function reset() {
