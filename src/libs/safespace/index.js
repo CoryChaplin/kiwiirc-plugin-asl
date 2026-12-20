@@ -79,10 +79,35 @@ export function installSafeSpace() {
     // The network the Safe place decided on: every listener acts on it alone.
     let lastNet = null;
     let decidedOn = {}; // net.id → decided on its current connection
+    // Behind a bouncer: connections whose account settings are not read yet, and those read.
+    let awaitingAccount = new Set();
+    let accountRead = {};
+    let lastWanted = {}; // net.id → the modes her settings asked for, last time they were read
     let ours = (net) => !!net && net === lastNet && network.isSafeSpaceNetwork(net);
     let get = (key) => settings.get(key, current.caps && current.caps.preset);
 
     measure.install(() => current.groupe);
+    if (kiwi.Vue && kiwi.Vue.observable) serverModes.useObservable(kiwi.Vue.observable);
+
+    /**
+     * The server modes follow her settings: all of them (`only` undefined), or the letters in
+     * `only`. Behind a bouncer, not before the account's settings are read: the connection holds
+     * what another client set meanwhile.
+     */
+    function syncModes(net, nick, only) {
+        if (!net || !current.caps || !current.caps.serverModes) return;
+        if (network.isBouncer(net) && !accountRead[net.id]) return;
+        let wanted = serverModes.wantedModes(get, isWoman(net));
+        lastWanted[net.id] = wanted;
+        if (only !== '') serverModes.apply(net, wanted, nick || net.nick, only);
+    }
+
+    // For the view: the three server settings as the server has them.
+    function shown(key) {
+        let letter = serverModes.MODE_OF[key];
+        if (!letter || !lastNet || !current.caps || !current.caps.serverModes) return get(key);
+        return serverModes.actualModes(lastNet).indexOf(letter) !== -1;
+    }
 
     // What her surfaces read and write, handed to the UI chunk: imported from there, these
     // modules could no longer be merged into the main bundle.
@@ -95,6 +120,7 @@ export function installSafeSpace() {
         woman: () => isWoman(lastNet),
         youngest: youngest,
         get: get,
+        shown: shown,
         choose: settings.choose,
         anyChosen: settings.anyChosen,
         counts: gate.counts,
@@ -127,12 +153,45 @@ export function installSafeSpace() {
         },
     });
 
-    // A setting changed: the senders kept out are judged again, the server modes follow.
-    settings.onChange(() => {
+    // A setting changed here: the senders kept out are judged again; the server mode of that
+    // setting follows, and that one only.
+    settings.onChange((key) => {
         gate.reset();
-        if (lastNet && current.caps && current.caps.serverModes) {
-            serverModes.apply(lastNet, serverModes.wantedModes(get, isWoman(lastNet)), lastNet.nick);
+        let letter = serverModes.MODE_OF[key];
+        if (!letter) return;
+        syncModes(lastNet, null, letter);
+        // Behind KiwiBNC the setting reaches the account with its mode, not 2 s later: a client
+        // attaching meanwhile would read the old one and undo the mode.
+        if (kiwi.listenerCount && kiwi.listenerCount('kiwibnc.clientconfig.flush')) {
+            kiwi.emit('kiwibnc.clientconfig.flush');
         }
+    });
+
+    // KiwiBNC read the account's settings (kiwibnc plugin, PRD 032-01 REQ-028). At a connection:
+    // the modes are reconciled with them. Changed by another client: only the modes whose
+    // setting moved, so a mode that client set meanwhile is not undone.
+    kiwi.on('kiwibnc.clientconfig.loaded', () => {
+        gate.reset();
+        awaitingAccount.forEach((id) => {
+            accountRead[id] = true;
+        });
+        awaitingAccount.clear();
+        if (lastNet && network.isBouncer(lastNet)) syncModes(lastNet);
+    });
+    kiwi.on('kiwibnc.clientconfig.changed', () => {
+        gate.reset();
+        if (!lastNet || !current.caps || !current.caps.serverModes) return;
+        let before = lastWanted[lastNet.id] || '';
+        let now = serverModes.wantedModes(get, isWoman(lastNet));
+        let moved = 'cRI'.split('').filter((m) => (before.indexOf(m) === -1) !== (now.indexOf(m) === -1)).join('');
+        syncModes(lastNet, null, moved);
+    });
+
+    // A MODE for us: what the server has, whoever set it. Never answered with a MODE.
+    kiwi.on('irc.mode', (event, net) => {
+        let client = net && net.ircClient;
+        if (!event || !client || !net.nick || !client.caseCompare(event.target || '', net.nick)) return;
+        serverModes.onMode(net, event.modes);
     });
 
     // `nick`: at registration Kiwi has not stored our nick on the network yet.
@@ -148,8 +207,7 @@ export function installSafeSpace() {
         current = { groupe: result.groupe, caps: result.caps, minor: result.groupe === 'mineur' };
         lastNet = net;
 
-        let wanted = current.caps.serverModes ? serverModes.wantedModes(get, isWoman(net)) : '';
-        serverModes.apply(net, wanted, nick || net.nick);
+        syncModes(net, nick);
 
         if (current.caps.browserFilters) gate.load();
         if (current.caps.rail && !surfaces) {
@@ -203,6 +261,10 @@ export function installSafeSpace() {
     kiwi.on('irc.registered', (event, net) => {
         serverModes.connected(net);
         decidedOn[net.id] = false;
+        if (network.isBouncer(net)) {
+            accountRead[net.id] = false;
+            awaitingAccount.add(net.id);
+        }
         if (network.verdictOf(net) === true) run(net, event.nick);
     });
 

@@ -93,7 +93,7 @@ await check('direct connection to another network: taken back at the 005', () =>
     serverOptions(net, 'Libera.Chat');
     assert.deepEqual(modes(net), ['MODE lea +c', 'MODE lea -c']);
 });
-await check('bouncer: nothing at the 001, the modes leave at the 005 of EuropNet only', () => {
+await check('bouncer: nothing at the 001; decided at the 005 of EuropNet only, modes once the account is read', () => {
     let libera = makeNet(12, { bouncerCap: true, name: 'EuropNet' });
     let europnet = makeNet(13, { bouncerCap: true, name: 'en' });
     registered(libera, 'lea');
@@ -102,6 +102,8 @@ await check('bouncer: nothing at the 001, the modes leave at the 005 of EuropNet
     assert.deepEqual(modes(europnet), []);
     serverOptions(libera, 'Libera.Chat');
     serverOptions(europnet, 'EuropNet');
+    assert.deepEqual(modes(europnet), [], 'the account settings are not read yet (REQ-027)');
+    kiwi.emit('kiwibnc.clientconfig.loaded');
     assert.deepEqual(modes(libera), []);
     assert.deepEqual(modes(europnet), ['MODE lea +c']);
 });
@@ -110,11 +112,13 @@ await check('several 005 lines decide once', () => {
     registered(net, 'lea');
     serverOptions(net, 'EuropNet');
     kiwi.emit('irc.server options', {}, net);
+    kiwi.emit('kiwibnc.clientconfig.loaded');
     assert.deepEqual(modes(net), ['MODE lea +c']);
 });
 await check('bouncer reattach with the name known: decided at the 001', () => {
     let net = makeNet(15, { bouncerCap: true, declared: 'EuropNet' });
     registered(net, 'lea');
+    kiwi.emit('kiwibnc.clientconfig.loaded');
     assert.deepEqual(modes(net), ['MODE lea +c']);
 });
 await check('a choice moves the modes of the decided network only', async() => {

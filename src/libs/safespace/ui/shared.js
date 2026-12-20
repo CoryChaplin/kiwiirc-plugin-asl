@@ -41,14 +41,15 @@ export function snapshot() {
         accept: !kiwi.state.setting('buffers.block_pms'),
         genres: api.get('genres'),
         age: minor ? null : api.get('age'),
-        salons: api.get('salons'),
-        enreg: api.get('enreg'),
+        // The three server settings as the server has them (PRD 032-01 REQ-027)
+        salons: api.shown('salons'),
+        enreg: api.shown('enreg'),
         univers: !minor && api.get('univers'),
         liens: minor || api.get('liens'),
         mots: api.get('mots') || [],
         motsAction: api.get('mots_action'),
         sexuel: api.get('sexuel'),
-        hide: api.get('hide'),
+        hide: api.shown('hide'),
         minor: minor,
         inAdult: kiwi.state.pluginASL.universe(api.net()) === 'sexe',
     };

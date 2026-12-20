@@ -16,7 +16,7 @@ JS = r'''async () => {
     c.user.nick = 'Moi';
     c.connection.write = () => {};
     c.connection.connected = true;
-    kiwi.listeners('irc.registered').filter((fn) => String(fn).includes('.id]=""')).forEach((fn) => fn({ nick: 'Moi' }, net));
+    kiwi.listeners('irc.registered').filter((fn) => String(fn).includes(',"")}(')).forEach((fn) => fn({ nick: 'Moi' }, net));
     kiwi.state.setting('plugin-asl.safespace.mots', ['rdv']);
     await wait(800);
     const feed = (line) => c.connection.addReadBuffer(line);

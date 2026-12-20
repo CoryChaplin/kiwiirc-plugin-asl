@@ -19,6 +19,7 @@ No browser, no server. Each suite stubs what it needs (`window`, `document`, `lo
 | `safespace-masks` | links, photos and crude messages masked in the opening, masked words |
 | `safespace-ui-state` | what the rail and the view derive from the settings |
 | `safespace-network` | the network it lives on (`safeSpace.network`): direct and bouncer, at the 001 and the 005 |
+| `safespace-bnc-modes` | server modes from what the server has; behind KiwiBNC, after the account settings, one letter at a time |
 | `parcours-journey` | `pv_inconnu_recu`, `salon_retrouve` |
 | `parcours-rank` | `rang_10min` |
 | `parcours-returns` | newcomers and returns, per identifier |

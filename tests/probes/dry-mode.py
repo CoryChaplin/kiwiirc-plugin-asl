@@ -47,7 +47,7 @@ def run():
             c.connection.write = (data) => { sent.push(String(data).trim()); };
             c.connection.connected = true;
             // Only the plugin's own registration listener: the others expect a real connection.
-            const mine = kiwi.listeners('irc.registered').filter((fn) => String(fn).includes('.id]=""'));
+            const mine = kiwi.listeners('irc.registered').filter((fn) => String(fn).includes(',"")}('));
             res.registeredListeners = mine.length;
             mine.forEach((fn) => fn({ nick: 'Moi' }, net));
             await wait(1500); // the rules chunk

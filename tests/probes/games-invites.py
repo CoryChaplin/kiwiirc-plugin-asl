@@ -20,7 +20,7 @@ SETUP = r'''async () => {
     feed(':Moi!zprobehab01@h JOIN #france');
     feed(':srv 353 Moi = #france :Moi Marc Nina');
     feed(':srv 366 Moi #france :End of /NAMES list.');
-    kiwi.listeners('irc.registered').filter((fn) => String(fn).includes('.id]=""')).forEach((fn) => fn({ nick: 'Moi' }, net));
+    kiwi.listeners('irc.registered').filter((fn) => String(fn).includes(',"")}(')).forEach((fn) => fn({ nick: 'Moi' }, net));
     await wait(900);
     kiwi.state.setActiveBuffer(net.id, '#france');
     kiwi.emit('active.component', null);

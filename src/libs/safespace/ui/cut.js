@@ -29,7 +29,7 @@ function channels(net) {
 
 function plusC() {
     let caps = shared.api.caps();
-    return !!(caps && caps.serverModes && shared.api.get('salons'));
+    return !!(caps && caps.serverModes && shared.api.shown('salons'));
 }
 
 function check(net, nick) {

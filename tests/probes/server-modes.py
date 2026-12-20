@@ -14,7 +14,7 @@ JS = r'''async ({ forced, show }) => {
     const seen = [];
     kiwi.on('asl.parcours', (d) => seen.push(d.name + ' ' + JSON.stringify(d.props)));
     const mine = (name, mark) => kiwi.listeners(name).filter((fn) => String(fn).includes(mark));
-    const onRegistered = mine('irc.registered', '.id]=""');
+    const onRegistered = mine('irc.registered', ',"")}(');
     const onRaw = mine('irc.raw', 'deaf_com');
     res.listeners = { registered: onRegistered.length, raw: onRaw.length };
 
