@@ -29,7 +29,5 @@ export function install(api) {
     kiwi.on('safespace.open', (event) => openView((event && event.depuis) || 'jeu'));
 
     // The counters are not reactive: move the tick when a filter keeps someone out.
-    kiwi.on('asl.parcours', (event) => {
-        if (event && event.name === 'pv_ecarte') setTimeout(() => { shared.tick++; }, 0);
-    });
+    kiwi.on('safespace.ecarte', () => setTimeout(() => { shared.tick++; }, 0));
 }

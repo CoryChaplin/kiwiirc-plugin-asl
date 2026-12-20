@@ -124,10 +124,22 @@ await check('flush asked only when someone listens, and for a server setting onl
     assert.equal(emitted.filter((e) => e === 'kiwibnc.clientconfig.flush').length, 1);
     kiwi.emit = realEmit;
 });
+const parcours = [];
+kiwi.on('asl.parcours', (e) => parcours.push(e.name));
+const measure = await import(SRC + '/measure.js');
+await check('bouncer: the Safe place is not measured (REQ-030)', () => {
+    measure.emit('safe_space_ouvert', {});
+    measure.emitOncePerSender('pv_ecarte', { filtre: 'sexuel' }, 'Kevin');
+    assert.deepEqual(parcours, []);
+});
 await check('direct connection: modes at the 001, as before', () => {
     const net = makeNet(2);
     kiwi.emit('irc.registered', { nick: 'lea' }, net);
     assert.deepEqual(sent(net), ['MODE lea +c']);
+});
+await check('direct connection: measured, as before', () => {
+    measure.emit('safe_space_ouvert', {});
+    assert.deepEqual(parcours, ['safe_space_ouvert']);
 });
 
 console.log('OK — ' + n + ' checks');

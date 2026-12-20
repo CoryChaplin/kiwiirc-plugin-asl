@@ -8,15 +8,21 @@
  * The group is not put on each event here: the analytics relay reads it, once, when it sends any
  * journey or Safe place event, through kiwi.state.pluginASL.safeSpace.groupe(). That getter
  * exists only when the Safe place is installed (mode other than off).
+ *
+ * `on()`: false where the Safe place is not measured (a connection through a bouncer, PRD 032-01
+ * REQ-030: each of her clients would send the same event). Nothing goes out then.
  */
 
 let sent = new Set();
+let on = () => true;
 
-export function install(groupeOf) {
+export function install(groupeOf, measured) {
     kiwi.state.pluginASL.safeSpace = Object.freeze({ groupe: groupeOf });
+    if (measured) on = measured;
 }
 
 export function emit(name, props) {
+    if (!on()) return;
     kiwi.emit('asl.parcours', { name: name, props: props || {} });
 }
 

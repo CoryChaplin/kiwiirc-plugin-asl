@@ -71,7 +71,10 @@ export function load() {
                 aslOf: (realname) => (realname ? utils.parseGecos(realname).asl : null),
                 isExemptHost: utils.isExemptHost,
                 release: release,
-                pvEcarte: (filtre, nick) => measure.emitOncePerSender('pv_ecarte', { filtre: filtre }, nick),
+                pvEcarte: (filtre, nick) => {
+                    measure.emitOncePerSender('pv_ecarte', { filtre: filtre }, nick);
+                    kiwi.emit('safespace.ecarte'); // the view's counters, measured or not
+                },
                 forget: (filtre) => measure.forgetVerdicts('pv_ecarte', filtre),
                 dropBuffer: dropOnBouncer,
                 timeoutMs: TIMEOUT_MS,

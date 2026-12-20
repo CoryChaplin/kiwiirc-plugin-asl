@@ -88,7 +88,7 @@ export function installSafeSpace() {
     let ours = (net) => !!net && net === lastNet && network.isSafeSpaceNetwork(net);
     let get = (key) => settings.get(key, current.caps && current.caps.preset);
 
-    measure.install(() => current.groupe);
+    measure.install(() => current.groupe, () => !(current.caps && current.caps.measure === false));
     if (kiwi.Vue && kiwi.Vue.observable) serverModes.useObservable(kiwi.Vue.observable);
 
     /**
@@ -217,7 +217,9 @@ export function installSafeSpace() {
             assignment = assignmentOf(ident, meta, trial);
         }
         let result = exposure(switches, { identBirth: born, age: age, assignment: assignment, forced: forced });
-        current = { groupe: result.groupe, caps: result.caps, minor: result.groupe === 'mineur' };
+        // Behind a bouncer, not measured: out of the test, and each of her clients would count.
+        let caps = network.isBouncer(net) ? Object.assign({}, result.caps, { measure: false }) : result.caps;
+        current = { groupe: result.groupe, caps: caps, minor: result.groupe === 'mineur' };
         lastNet = net;
 
         syncModes(net, nick);
