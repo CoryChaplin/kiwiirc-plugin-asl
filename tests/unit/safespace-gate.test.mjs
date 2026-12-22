@@ -107,6 +107,12 @@ await check('time tag kept or added', () => {
 });
 
 // ---- the gate's engine, with a fake Kiwi ----
+// The profile carries plugin-asl's reading (asl) as the state has it; written here as a realname.
+function withAsl(p) {
+    if (!p) return p;
+    const [a, g] = String(p.realname || '').split(' ');
+    return Object.assign({ asl: p.realname ? { a, s: g === 'F' ? '_female' : g === 'H' ? '_male' : '_other' } : null }, p);
+}
 function harness(settingsOver, profileOf, drops) {
     const out = { released: [], ecarte: [], forgot: [], blocked: [], dropped: [] };
     let settings = Object.assign({ genres: ALL, age: null, univers: false, universEnreg: false, mots: [], motsAction: 'masquer', sexuelOn: true, minor: false }, settingsOver);
@@ -125,8 +131,7 @@ function harness(settingsOver, profileOf, drops) {
         crudeList: ['suce*', 'bite'],
         exempt: ['gamemaster'],
         kiwi,
-        profile: (net, nick, needs) => { out.asked = (out.asked || 0) + 1; out.needs = needs; return Promise.resolve(profileOf ? profileOf(nick) : null); },
-        aslOf: (rn) => { if (!rn) return null; const [a, g] = rn.split(' '); return { a, s: g === 'F' ? '_female' : g === 'H' ? '_male' : '_other' }; },
+        profile: (net, nick, needs) => { out.asked = (out.asked || 0) + 1; out.needs = needs; return Promise.resolve(profileOf ? withAsl(profileOf(nick)) : null); },
         isExemptHost: (h) => h === 'staff.example',
         release: (net, info) => out.released.push(info.line),
         pvEcarte: (filtre, nick) => out.ecarte.push(filtre + ':' + nick),

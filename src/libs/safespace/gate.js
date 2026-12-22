@@ -16,7 +16,7 @@
 
 import * as measure from './measure.js';
 import * as utils from '../utils.js';
-import { senderProfile, useWhois, TIMEOUT_MS } from './profile.js';
+import { senderProfile, confirmOperator, useWhois, TIMEOUT_MS } from './profile.js';
 import { removeMessage } from './senderNotes.js';
 import { dropOnBouncer } from './catchup.js';
 
@@ -68,7 +68,7 @@ export function load() {
                 exempt: opts.exempt || [],
                 kiwi: kiwi,
                 profile: senderProfile,
-                aslOf: (realname) => (realname ? utils.parseGecos(realname).asl : null),
+                confirmOperator: confirmOperator,
                 isExemptHost: utils.isExemptHost,
                 release: release,
                 pvEcarte: (filtre, nick) => {

@@ -18,6 +18,8 @@ import * as channelMemory from './libs/channelMemory.js';
 import * as parcours from './libs/parcours/index.js';
 import { installSafeSpace } from './libs/safespace/index.js';
 
+const BOT_TAGS = ['bot', 'draft/bot', 'inspircd.org/bot'];
+
 kiwi.plugin('asl', (kiwi) => {
     config.setDefaults();
     stateApi.install();
@@ -141,11 +143,19 @@ kiwi.plugin('asl', (kiwi) => {
     // handle user joining one of the channels
     kiwi.on('irc.join', (event, net) => {
         if (event.gecos) {
-            updateUser(net, {
+            let userObj = updateUser(net, {
                 nick: event.nick,
                 username: event.ident,
                 host: event.hostname,
                 realname: event.gecos,
+            });
+            // What the JOIN tells beyond the realname, on the user itself: the Safe place's gate
+            // judges from the state, and the channel WHO that sets these flags ran before he came.
+            // event.account is false for '*' (logged out), undefined without extended-join.
+            let tags = event.tags || {};
+            setWhoFlags(userObj, {
+                registered: event.account === undefined ? undefined : !!event.account,
+                bot: BOT_TAGS.some((t) => Object.prototype.hasOwnProperty.call(tags, t)) || undefined,
             });
         } else {
             // if extended-join is not enabled we wont have the user gecos
@@ -157,10 +167,23 @@ kiwi.plugin('asl', (kiwi) => {
     // handle incoming who response
     kiwi.on('irc.wholist', (event, net) => {
         event.users.forEach((user) => {
-            updateUser(net, {
+            let userObj = updateUser(net, {
                 nick: user.nick,
                 realname: user.real_name,
             });
+            // Core keeps the flags for members of an open channel only; a WHO on a single nick
+            // (the Safe place's gate, for a stranger) needs them too.
+            setWhoFlags(userObj, user);
+            userObj.hasWhoFlags = true;
+        });
+    });
+
+    // handle incoming whois response: the realname read as at JOIN and WHO
+    kiwi.on('irc.whois', (event, net) => {
+        if (event.error || !event.nick) return;
+        updateUser(net, {
+            nick: event.nick,
+            realname: event.real_name || '',
         });
     });
 
@@ -187,5 +210,15 @@ kiwi.plugin('asl', (kiwi) => {
         // Messages may already be rendered in the message list before this ASL data arrives
         // (e.g. a late WHO response) — reclassify whatever's already on screen for this nick.
         nickGlyphObserver.reclassifyNick(userObj.nick);
+        return userObj;
+    }
+
+    // Only booleans are written: an unknown flag stays as it is.
+    function setWhoFlags(userObj, flags) {
+        let whoFlags = userObj && userObj.whoFlags;
+        if (!whoFlags) return;
+        Object.keys(whoFlags).forEach((flag) => {
+            if (typeof flags[flag] === 'boolean') whoFlags[flag] = flags[flag];
+        });
     }
 });

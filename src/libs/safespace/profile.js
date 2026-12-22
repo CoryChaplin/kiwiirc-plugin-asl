@@ -6,16 +6,21 @@
  * channels it is in) read the same answer.
  *
  *   senderProfile(net, nick, { channels }) → Promise<profile | null>
- *   profile: { realname, account, registered, bot, operator, channels }
+ *   profile: { asl, realname, account, registered, bot, operator, channels }
+ *     asl         plugin-asl's reading of the realname ({ a, s, l }), or null when it has none
  *     account     string ('' when logged out), or null when the server did not say
  *     registered  true / false, or null when unknown
+ *     operator    true / false, or null when unknown (no WHO nor WHOIS on him yet: a JOIN does not say)
  *     channels    the channel names it is in, or null when not asked or not visible
  *
- * Sharing a channel with her, Kiwi's channel WHO already tells (or is about to, during the
- * burst): its flags are awaited, no request is sent. Otherwise one WHO. A WHOIS only when the
- * channels are needed (the universe filter), and it answers everything a WHO would; it comes with
- * the rules chunk (rules/whois.js, useWhois), since only the gate asks for it. Unanswered
- * within TIMEOUT_MS: null, which is a failure to read, not an empty profile.
+ * The profile is read from Kiwi's state as it is now, without a request. A user is known once
+ * plugin-asl has read its realname (user.asl, set at JOIN with extended-join, at WHO and WHOIS)
+ * or its WHO flags are in; operator, bot and registered are put on the user at the source
+ * (plugin.js). Sharing a channel with her but not known yet (her own burst, before the channel
+ * WHO answers): awaited. Not in a shared channel and not known: one WHO fills the state, then it
+ * is read. A WHOIS only when the channels are needed (the universe filter); it comes with the
+ * rules chunk (rules/whois.js, useWhois), since only the gate asks for it. Unanswered within
+ * TIMEOUT_MS: null, which is a failure to read, not an empty profile.
  *
  * A request in flight or answered less than REUSE_MS ago is reused: the gate asks first (before
  * the message is shown), the journey asks again once it is.
@@ -40,32 +45,29 @@ function sharedChannels(net, nick) {
     return net.buffers.filter((b) => b.isChannel() && b.joined && b.hasNick(nick)).map((b) => b.name);
 }
 
-function registeredOf(account, flag) {
-    if (typeof account === 'string') return account !== '';
-    return typeof flag === 'boolean' ? flag : null;
+// plugin-asl has read its realname (the key is set, its value may be null), or a WHO answered.
+function isKnown(user) {
+    return !!user && (Object.prototype.hasOwnProperty.call(user, 'asl') || user.hasWhoFlags === true);
 }
 
-function fromWho(member) {
-    let account = typeof member.account === 'string' ? member.account : null;
-    return {
-        realname: member.real_name || '',
-        account: account,
-        registered: registeredOf(account, member.registered),
-        bot: member.bot === true,
-        operator: member.operator === true,
-        channels: null,
-    };
+// Kiwi keeps the WHOIS's operator line in user.whois; user.operator is never set by the core.
+function operatorOf(user) {
+    let flags = user.whoFlags || {};
+    let whoisSays = !!(user.hasWhois && user.whois && user.whois.operator);
+    if (flags.operator === true || whoisSays || user.operator) return true;
+    return (typeof flags.operator === 'boolean' || user.hasWhois) ? false : null;
 }
 
 function fromState(user, channels) {
     let flags = user.whoFlags || {};
     let account = typeof user.account === 'string' && user.account ? user.account : null;
     return {
+        asl: user.asl || null,
         realname: user.realname || '',
         account: account,
         registered: account ? true : (typeof flags.registered === 'boolean' ? flags.registered : null),
         bot: flags.bot === true,
-        operator: flags.operator === true || !!user.operator,
+        operator: operatorOf(user),
         channels: channels || null,
     };
 }
@@ -85,20 +87,26 @@ export function request(send, parse) {
     });
 }
 
+function userOf(net, nick) {
+    return kiwi.state.getUser(net.id, nick);
+}
+
+// Not in the state: a WHO fills it (Kiwi and plugin.js handle the answer before its callback).
 function who(net, nick) {
     let same = (a, b) => net.ircClient.caseCompare(a, b);
     return request((done) => net.ircClient.who(nick, done), (event) => {
-        let member = ((event && event.users) || []).find((u) => u && u.nick && same(u.nick, nick));
-        return member ? fromWho(member) : null;
+        let answered = ((event && event.users) || []).some((u) => u && u.nick && same(u.nick, nick));
+        let user = answered && userOf(net, nick);
+        return isKnown(user) ? fromState(user, null) : null;
     });
 }
 
-function waitFlags(net, nick, channels) {
+function waitKnown(net, nick, channels) {
     return new Promise((resolve) => {
         let waited = 0;
         (function poll() {
-            let user = kiwi.state.getUser(net.id, nick);
-            if (user && user.hasWhoFlags) {
+            let user = userOf(net, nick);
+            if (isKnown(user)) {
                 resolve(fromState(user, channels));
             } else if (waited >= TIMEOUT_MS) {
                 resolve(null);
@@ -113,11 +121,27 @@ function waitFlags(net, nick, channels) {
 // `isHot(channelName)`: when given, a shared adult channel answers the universe without a WHOIS.
 function ask(net, nick, needs) {
     let shared = salonCommun(net, nick) === 'oui' ? sharedChannels(net, nick) : null;
-    if (needs.channels) {
-        if (shared && needs.isHot && shared.some(needs.isHot)) return waitFlags(net, nick, shared);
-        if (whois) return whois(net, nick, request);
+    let hotShared = !!(shared && needs.isHot && shared.some(needs.isHot));
+    if (needs.channels && !hotShared && whois) {
+        // The WHOIS answers the channels and the flags; age and gender are read in the state it filled.
+        return whois(net, nick, request).then((profile) => {
+            let user = profile && userOf(net, nick);
+            return profile && Object.assign(profile, { asl: (user && user.asl) || null });
+        });
     }
-    return shared ? waitFlags(net, nick, null) : who(net, nick);
+    let channels = needs.channels && hotShared ? shared : null;
+    let user = userOf(net, nick);
+    if (isKnown(user)) return Promise.resolve(fromState(user, channels));
+    return shared ? waitKnown(net, nick, channels) : who(net, nick);
+}
+
+/**
+ * Is he an operator? Asked by the gate before keeping out someone the state knows without
+ * knowing that (he came after her channel's WHO): one WHO, then the state. true / false, or null
+ * without an answer.
+ */
+export function confirmOperator(net, nick) {
+    return who(net, nick).then((profile) => (profile ? profile.operator === true : null));
 }
 
 export function useWhois(fn) {

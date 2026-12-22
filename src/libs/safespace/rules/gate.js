@@ -19,6 +19,8 @@
  * - No filter needs the profile and the text passes: pass, without asking anything.
  * - Otherwise one profile is asked (safespace/profile.js). Unanswered within the timeout: pass;
  *   that is a failure to read, not an empty profile.
+ * - A sender to keep out whose operator status is unknown (the state knows him from a JOIN
+ *   only) is confirmed by one WHO first (PRD 032-04 REQ-041): an operator passes.
  *
  * A conversation kept by a bouncer (PRD 032-01 REQ-029) is judged as an opening when its history
  * reaches its start and holds nothing from her: on the stranger's first line, the profile asked
@@ -32,7 +34,8 @@
  *
  * ctx: { settings() → { genres, age, univers, universEnreg, mots: [], motsAction, sexuelOn,
  *        minor }, crudeList, exempt, kiwi, profile(net, nick, needs) → Promise,
- *        aslOf(realname) → { a, s } | null, isExemptHost(host), release(net, { nick, line }),
+ *        confirmOperator(net, nick) → Promise<true | false | null>,
+ *        isExemptHost(host), release(net, { nick, line }),
  *        pvEcarte(filtre, nick), forget(filtre | null), dropBuffer(net, nick), timeoutMs,
  *        urlRegex, sharesChannel(net, nick, channel) → boolean, counters (tests) }
  *
@@ -157,7 +160,7 @@ export function createGate(ctx) {
     }
 
     function senderOf(profile) {
-        let asl = ctx.aslOf(profile.realname);
+        let asl = profile.asl; // plugin-asl's reading, from the state (safespace/profile.js)
         return {
             gender: genreOf(asl && asl.s),
             age: ageOf(asl && asl.a),
@@ -246,7 +249,16 @@ export function createGate(ctx) {
                     return;
                 }
                 // Judged with her settings as they are now, on the opening message.
-                settle(net, info.key, verdict(filters(net, info.nick), senderOf(profile), entry.lines[0].text), profile.account);
+                let result = verdict(filters(net, info.nick), senderOf(profile), entry.lines[0].text);
+                if (result === 'passe' || profile.operator !== null || !ctx.confirmOperator) {
+                    settle(net, info.key, result, profile.account);
+                    return;
+                }
+                // Kept out, but whether he is an operator is not known: one WHO before acting.
+                ctx.confirmOperator(net, info.nick).then((operator) => {
+                    if (held.get(info.key) !== entry) return;
+                    settle(net, info.key, operator === true ? 'passe' : result, profile.account);
+                }, () => held.get(info.key) === entry && settle(net, info.key, result, profile.account));
             }, () => settle(net, info.key, unread(net, entry)));
         return 'hold';
     }

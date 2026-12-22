@@ -38,7 +38,17 @@ test('wiring: a bot\'s private message is not tracked, a person\'s is', async() 
         ircClient: {
             caseCompare: (a, b) => a.toLowerCase() === b.toLowerCase(),
             network: { cap: { isEnabled: () => false } },
-            who: (nick, cb) => { whoCalls.push(nick); setTimeout(() => cb({ users: whoDb[nick.toLowerCase()] || [] }), 1); },
+            // As in the app, Kiwi and plugin.js put the answer in the state before the callback.
+            who: (nick, cb) => {
+                whoCalls.push(nick);
+                setTimeout(() => {
+                    const found = whoDb[nick.toLowerCase()] || [];
+                    found.forEach((u) => {
+                        users[u.nick.toLowerCase()] = { account: u.account, asl: null, hasWhoFlags: true, whoFlags: { bot: u.bot, registered: !!u.account } };
+                    });
+                    cb({ users: found });
+                }, 1);
+            },
         },
     };
     kiwi.state.getUser = (id, nick) => users[nick.toLowerCase()] || null;
