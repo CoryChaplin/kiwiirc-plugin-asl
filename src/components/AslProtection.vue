@@ -81,6 +81,7 @@
                         <button
                             type="button"
                             class="kiwi-asl-send btn-cta danger"
+                            :class="{ loading: report_sending }"
                             :disabled="!report_reasons || report_sending"
                             @click="submitReportForm"
                         >
@@ -1067,7 +1068,6 @@ export default {
 }
 
 .kiwi-asl-send:disabled {
-    opacity: 0.45;
     cursor: not-allowed;
 }
 
@@ -1210,6 +1210,10 @@ export default {
     .kiwi-asl-report-overlay .btn-cta.danger {
         background: var(--brand-error, #c0392b);
         color: #fff;
+    }
+
+    .kiwi-asl-report-overlay .btn-cta:disabled:not(.loading) {
+        opacity: 0.45;
     }
 
     .kiwi-asl-toast-host .toast {
