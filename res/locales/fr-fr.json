@@ -45,6 +45,7 @@
     "report_confirm_with_log_notice": "C'est envoyé à la modération, avec les autres messages que cette personne t'a envoyés pour le contexte. On regarde et on te répond. Tu as bien fait de signaler.",
     "report_common_label": "salon(s)",
     "report_action": "Signaler",
+    "back_to_members": "Membres du salon",
     "pm_action": "Message privé",
     "block": "Bloquer",
     "unblock": "Débloquer",

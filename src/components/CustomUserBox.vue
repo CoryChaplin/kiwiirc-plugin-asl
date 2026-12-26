@@ -1,5 +1,15 @@
 <template>
     <div class="kiwi-userbox">
+        <!-- a private message has no member list to go back to -->
+        <button
+            v-if="buffer.isChannel()"
+            type="button"
+            class="kiwi-userbox-back"
+            @click="$state.$emit('sidebar.show')"
+        >
+            <i class="fa fa-arrow-left" aria-hidden="true" />
+            {{ $t('plugin-asl:back_to_members') }}
+        </button>
         <span v-if="isSelf" class="kiwi-userbox-selfprofile">
             {{ $t('user_you') }}
         </span>
@@ -726,10 +736,59 @@ export default {
     width: 380px;
 }
 
+/* narrow screens: the card covers the chat, so nothing is left to separate it from */
+@media screen and (max-width: 769px) {
+    .kiwi-sidebar.kiwi-sidebar-section-user {
+        width: 100%;
+        max-width: 100%;
+        border-left: 0;
+    }
+}
+
 .kiwi-userbox {
     box-sizing: border-box;
     overflow-y: auto;
     height: 100%;
+}
+
+/* back to the member list (.prof-back) */
+.kiwi-userbox-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.3rem;
+    margin: 0.35rem 1rem 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm, 0.5rem);
+    background: none;
+    color: var(--color-text-link, inherit);
+    font-family: inherit;
+    font-size: var(--text-sm, 0.75rem);
+    font-weight: var(--weight-bold, 700);
+    cursor: pointer;
+}
+
+.kiwi-userbox-back:hover {
+    text-decoration: underline;
+}
+
+.kiwi-userbox-back:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring, 0 0 0 0.1875rem rgba(139, 203, 249, 0.6));
+}
+
+@media (pointer: coarse) {
+    .kiwi-userbox-back {
+        min-height: 2.75rem;
+    }
+}
+
+/* the core narrows the header's left padding to 10px here: stay on the avatar's edge */
+@media screen and (max-width: 769px) {
+    .kiwi-userbox-back {
+        margin-left: 10px;
+    }
 }
 
 /* « C'est toi » pill (.prof-self) — tokens with neutral fallbacks for any theme. */

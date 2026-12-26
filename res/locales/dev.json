@@ -44,6 +44,7 @@
     "report_confirm_with_log_notice": "Sent to moderation, along with the other messages this person sent you for context. We'll look into it and get back to you. Thanks for flagging it.",
     "report_common_label": "channel(s)",
     "report_action": "Report",
+    "back_to_members": "Channel members",
     "pm_action": "Private message",
     "block": "Block",
     "unblock": "Unblock",
